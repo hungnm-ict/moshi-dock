@@ -70,7 +70,7 @@ struct ThemeSwatch: Seen {
                         Text(VN.time(Date())).font(.system(size: 15, weight: .semibold)).foregroundStyle(id == .kinh ? .black : l.ink)
                             .frame(width: 64, height: 40).background { TileBack(theme: t, look: l, kind: .clock, k: 0.8, hovered: false) }
                     }.frame(width: W, height: H)
-                }.padding(.top, [.kinh, .suong].contains(id) ? 35 : -20)
+                }.padding(.top, [.kinh, .kinhtrong, .suong].contains(id) ? 35 : -20)
             }.frame(height: 118).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? Color.accentColor : .primary.opacity(0.1), lineWidth: selected ? 3 : 1))
             VStack(alignment: .leading, spacing: 1) { Text(t.name).font(.system(size: 13, weight: .semibold)); Text(t.note).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(2) }

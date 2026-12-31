@@ -107,7 +107,8 @@ enum Tone {
         .tokyo: City(name: "Tokyo", lat: 35.659, lon: 139.745), .singapore: City(name: "Singapore", lat: 1.283, lon: 103.86), .london: City(name: "London", lat: 51.5, lon: -0.124),
         .thuonghai: City(name: "Shanghai", lat: 31.24, lon: 121.49),
         .thaibinh: City(name: "Thái Bình", lat: 20.45, lon: 106.34), .dienbien: City(name: "Điện Biên Phủ", lat: 21.386, lon: 103.017), .hue: City(name: "Huế", lat: 16.464, lon: 107.59),
-        .caurong: City(name: "Đà Nẵng", lat: 16.061, lon: 108.227), .dalat: City(name: "Đà Lạt", lat: 11.94, lon: 108.458), .saigon: City(name: "Sài Gòn", lat: 10.776, lon: 106.7)
+        .caurong: City(name: "Đà Nẵng", lat: 16.061, lon: 108.227), .dalat: City(name: "Đà Lạt", lat: 11.94, lon: 108.458), .saigon: City(name: "Sài Gòn", lat: 10.776, lon: 106.7),
+        .ben: City(name: "Tràng An", lat: 20.25, lon: 105.92)
     ]
     private var airs: [ThemeID: Air] = [:]
     @ObservationIgnored private var known: [ThemeID: (kind: Air.Kind, at: Date)] = [:]

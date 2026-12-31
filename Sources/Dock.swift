@@ -23,6 +23,8 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
     var restW = 0.0
     var run = false
     var under = false
+    var touch = -1.0
+    var pull = 0.0
     var height = 66.0
     var k = 1.0
     var reveal = 1.0
@@ -296,6 +298,15 @@ final class DockController: NSObject {
     func calm(_ path: String) { ringing["a:" + path] = nil; if state.bounce["a:" + path] != nil { state.bounce["a:" + path] = nil }; pops.filter { $0.path == path }.forEach(drop) }
     private func hush() { ringing = [:]; pops.forEach(drop) }
 
+    private func follow(_ dt: Double) -> Bool {
+        guard Touch.ids.contains(cfg.theme) else { return false }
+        let isNear = inside && !Motion.reduced && state.drag == nil, goal = isNear ? 1.0 : 0, isFish = cfg.theme == .beca
+        if state.touch < 0 { state.touch = state.x0 + state.total / 2 }
+        var isMoving = false
+        if isNear, abs(mouse.x - state.touch) > 0.4 { state.touch += (mouse.x - state.touch) * (1 - exp(-dt * (isFish ? 4 : 14))); isMoving = true }
+        if abs(state.pull - goal) > 0.004 { state.pull += (goal - state.pull) * (1 - exp(-dt * (isFish ? 2.2 : 8))); isMoving = true } else if state.pull != goal { state.pull = goal; isMoving = true }
+        return isMoving
+    }
     private var petPlace = -1.0
     var frames = 0, worst = 0.0, slow = 0          // để đo khi thử
     private func step(_ l: Beat) {
@@ -310,6 +321,7 @@ final class DockController: NSObject {
         if abs(amp - aT) > 0.002 { amp += (aT - amp) * (1 - exp(-dt * 15)); moved = true } else if amp != aT { amp = aT; moved = true }
         if amp > 0 && inside && abs(mx - mouse.x) > 0.1 { mx += (mouse.x - mx) * (1 - exp(-dt * 34)); moved = true }
         if glide(dt) { busy = true }
+        if follow(dt) { busy = true }
         if moved { layout(); busy = true
             if inside, let h = slot(at: mouse.x)?.id, h != state.hovered { state.hovered = h } }
 

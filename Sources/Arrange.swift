@@ -90,6 +90,7 @@ struct DockStrip: Seen {
         switch id {
         case .kinh: RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.45)).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.7))).frame(width: W, height: H)
         case .suong: RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(hex: 0xF1F6F8, 0.9)).frame(width: W, height: H)
+        case .kinhtrong: RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.14)).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.6))).frame(width: W, height: H)
         default: Scene(theme: Theme.all[id]!, w: W, h: H, k: k, t: id == .tau ? 56 : 62, cars: 2)
         }
     }

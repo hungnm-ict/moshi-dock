@@ -9,7 +9,7 @@ struct Scene: Seen {
     var t = 60.0, cars = 5
     var still = false           // chỉ vẽ nền đứng yên, phần động do DockLive vẽ
     var air: Air? = nil
-    static func moves(_ id: ThemeID) -> Bool { ![.kinh, .suong, .muc, .phienda, .dan, .khay].contains(id) }
+    static func moves(_ id: ThemeID) -> Bool { ![.kinh, .kinhtrong, .suong, .muc, .phienda, .dan, .khay].contains(id) }
 
     var seen: some View {
         let shape = DockShape(radius: theme.radius * k)
@@ -17,6 +17,7 @@ struct Scene: Seen {
             Group {
                 switch theme.id {
                 case .kinh: Color.clear.glass(shape.radius)
+                case .kinhtrong: Color.clear.glass(shape.radius, isClear: true).overlay(shape.strokeBorder(.white.opacity(0.35), lineWidth: 1))
                 case .suong: Color.clear.glass(shape.radius).overlay(shape.fill(LinearGradient(colors: [Color(hex: 0xF7FAFB, 0.86), Color(hex: 0xDCE7EB, 0.78)], startPoint: .top, endPoint: .bottom))).overlay(shape.strokeBorder(.white, lineWidth: 1.2))
                 case .muc: shape.fill(Color(hex: 0x0D0E10)).overlay(shape.strokeBorder(.white.opacity(0.09)))
                 default:

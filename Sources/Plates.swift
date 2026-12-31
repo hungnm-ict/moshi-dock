@@ -36,10 +36,11 @@ struct Plate {
     var sky: (Ink, Double) -> Void
     var ground: (Ink, Double, Double) -> Void
     var act: @MainActor (Stage) -> Void = { _ in }
+    var still: (Ink, Double, Double) -> Void = { _, _, _ in }
 }
 
 extension Mural {
-    static let plates: [Plate] = craft1 + craft2
+    static let plates: [Plate] = craft1 + craft2 + craft3
     static let book: [ThemeID: Plate] = Dictionary(uniqueKeysWithValues: plates.map { ($0.theme.id, $0) })
 
     static func propStill(_ id: ThemeID, _ i: Ink, _ L: Double) {

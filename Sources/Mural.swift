@@ -307,7 +307,7 @@ extension Pen {
         guard part != Pen.floor else { return }
         Art.wide(g, tag + "up", CGRect(x: d, y: -64, width: L, height: 67), -d * k, top, k, keep: small) { Mural.sky(id, $0, V) }
         if live, id == .bacgiang { g.withCGContext { c in c.translateBy(x: (Mural.peak * V - d) * k, y: top); c.scaleBy(x: k, y: k); Mural.bacgiangStill(Ink(c: c)) } }
-        if live, Mural.book[id] != nil { g.withCGContext { c in c.translateBy(x: -d * k, y: top); c.scaleBy(x: k, y: k); Mural.propStill(id, Ink(c: c), V) } }
+        if live, let plate = Mural.book[id] { g.withCGContext { c in c.translateBy(x: -d * k, y: top); c.scaleBy(x: k, y: k); plate.still(Ink(c: c), V, H); Mural.propStill(id, Ink(c: c), V) } }
         if live, !Mural.cast(id).isEmpty { g.withCGContext { c in c.translateBy(x: (0.5 * V - d) * k, y: top); c.scaleBy(x: k, y: k); Mural.castStill(id, Ink(c: c)) } }
     }
 

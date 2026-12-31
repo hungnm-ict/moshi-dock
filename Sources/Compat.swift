@@ -12,7 +12,7 @@ enum Smooth: String, Codable, CaseIterable { case calm, full
 // MARK: - Kính
 
 extension View {
-    func glass(_ radius: Double) -> some View { glassEffect(.regular, in: .rect(cornerRadius: radius)) }
+    func glass(_ radius: Double, isClear: Bool = false) -> some View { glassEffect(isClear ? .clear : .regular, in: .rect(cornerRadius: radius)) }
 }
 
 // MARK: - Quay màn hình

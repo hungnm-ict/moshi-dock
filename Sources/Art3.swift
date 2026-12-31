@@ -72,7 +72,7 @@ enum SceneSheet {
         let v = VStack(spacing: 6) { ForEach(ids) { id in
             let th = Theme.all[id]!, floor = Stage(StageSpec(theme: id, radius: th.radius, width: w, height: h, scale: 1, rate: 30), cars: 5).floor
             let bar = Snap(ZStack { Scene(theme: th, w: w, h: h, k: 1, still: true); if let c = floor?.contents { Image(decorative: c as! CGImage, scale: 2) } }.frame(width: w, height: tall), 1).cgImage!
-            let alpha = NSBitmapImageRep(cgImage: bar).colorAt(x: Int(w / 2), y: Int(Scene.head + h / 2))?.alphaComponent ?? 0, isGlass = id == .kinh || id == .suong
+            let alpha = NSBitmapImageRep(cgImage: bar).colorAt(x: Int(w / 2), y: Int(Scene.head + h / 2))?.alphaComponent ?? 0, isGlass = [.kinh, .kinhtrong, .suong].contains(id)
             let _ = print(alpha > 0.9 || isGlass ? "OK" : "TRỐNG", id.rawValue, alpha)
             Image(decorative: bar, scale: 1).frame(width: w, height: h, alignment: .bottom).clipped()
         } }.padding(10).background(Color(hex: 0x7896AA))

@@ -21,6 +21,7 @@ struct StageSpec: Equatable {
     let cars: Int
     let w: Double, h: Double, k: Double, top: Double, bot: Double, radius: Double
     var into: CALayer
+    var shoal: [Swimmer] = []
     var small: Bool { w < 480 * k }
 
     init(_ spec: StageSpec, cars: Int) {
@@ -332,6 +333,10 @@ final class StageView: NSView {
         let isAwake = run && !low
         if isAwake != isRunning { time = now; isRunning = isAwake; tick() }
     }
+    func touch(_ x: Double, _ pull: Double) {
+        guard let stage, !stage.shoal.isEmpty else { return }
+        CATransaction.begin(); CATransaction.setDisableActions(true); stage.lure(x, pull); CATransaction.commit()
+    }
     private func cut(_ spec: StageSpec, _ x: Double, _ y: Double, _ width: Double, _ low: Bool) {
         let head = Scene.head * spec.scale, r = CGRect(x: x, y: low ? y + head : y, width: width, height: low ? spec.height : spec.height + head)
         let was = crop.presentation() ?? crop, from: [(String, Any?)] = [("position", was.position), ("bounds", was.bounds), ("cornerRadius", was.cornerRadius), ("opacity", was.opacity)]
@@ -372,6 +377,10 @@ struct StageHost: NSViewRepresentable {
     var x: Double, y: Double, width: Double
     var run: Bool
     var low: Bool
+    var touch: (x: Double, pull: Double)? = nil
     func makeNSView(context: Context) -> StageView { StageView() }
-    func updateNSView(_ v: StageView, context: Context) { v.show(spec, cars: cars, x: x, y: y, width: width, run: run, low: low) }
+    func updateNSView(_ v: StageView, context: Context) {
+        v.show(spec, cars: cars, x: x, y: y, width: width, run: run, low: low)
+        if let touch { v.touch((touch.x - x) * spec.width / max(1, width), touch.pull) }
+    }
 }

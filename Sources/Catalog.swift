@@ -6,6 +6,7 @@ enum ThemeID: String, Codable, CaseIterable, Identifiable {
     case hamquy, luuday, anhhung, longdat, khoivuong
     case riso, troixanh, deodem, dongho, catgiay, banve, thaibinh, hanoidem
     case saigon, caurong, hue, dalat, dienbien, saigonmua
+    case ben, beca, thaonguyen, suongmai, giangsinh, daytoc, quang, kinhtrong
     var id: String { rawValue }
     init(from decoder: Decoder) throws { self = ThemeID(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .kinh }
 }
@@ -33,7 +34,7 @@ enum ThemeGroup: String, CaseIterable, Identifiable {
         case .doithuong: [.caphe, .tau, .tet]
         case .trochoi: Mural.games
         case .chatlieu: [.gachbong, .sonmai, .thanchi]
-        case .nen: [.kinh, .suong, .muc, .phienda, .dan, .khay]
+        case .nen: [.kinh, .kinhtrong, .suong, .muc, .phienda, .dan, .khay]
         }
     }
 }
@@ -61,7 +62,7 @@ struct Theme {
     static var onTint: Color { isDark ? .black : .white }
     static var dim: Color { .secondary }
     var tint: Color? {
-        guard id != .kinh, let c = NSColor(accent).usingColorSpace(.sRGB) else { return nil }
+        guard id != .kinh, id != .kinhtrong, let c = NSColor(accent).usingColorSpace(.sRGB) else { return nil }
         let isGrey = c.saturationComponent < 0.1
         let saturation = isGrey ? c.saturationComponent : Self.isDark ? min(c.saturationComponent, 0.75) : max(c.saturationComponent, 0.65)
         return Color(hue: c.hueComponent, saturation: saturation, brightness: Self.isDark ? max(c.brightnessComponent, 0.88) : min(c.brightnessComponent, 0.62))
@@ -95,6 +96,8 @@ struct Theme {
     private static let first: [Theme] = [
         Theme(id: .kinh, names: ("Kính", "Glass"), notes: ("Kính của macOS, theo sáng tối của máy", "macOS glass, follows your Mac's light and dark"), ink: .primary, accent: .accentColor, separator: .primary.opacity(0.2),
               tile: TileLook(fill: .primary.opacity(0.055), ink: .primary, sub: .secondary, line: .clear), radius: 26, tileRadius: 15, scheme: nil),
+        Theme(id: .kinhtrong, names: ("Kính trong", "Clear glass"), notes: ("Gần như vô hình, thấy rõ hình nền", "Nearly invisible, your wallpaper shows through"), ink: .white, accent: .white, separator: .white.opacity(0.4),
+              tile: t(0x000000, 0.34, 0xFFFFFF, 0xE4E8EA, 0xFFFFFF, 0.18), radius: 26, tileRadius: 15),
         Theme(id: .suong, names: ("Sương mờ", "Frost"), notes: ("Kính trắng đục như ô cửa mùa lạnh", "Milky glass, like a window in winter"), ink: h(0x2B3942), accent: h(0x2F7F97), separator: h(0x2B3942, 0.22),
               tile: t(0xFFFFFF, 0.42, 0x22303A, 0x4F606A, 0xFFFFFF, 0.55), radius: 26, tileRadius: 15, scheme: .light, panel: h(0xEEF3F5, 0.94)),
         Theme(id: .muc, names: ("Mực", "Ink"), notes: ("Đen đặc, phẳng, ít chi tiết nhất", "Solid black, flat, the least detail"), ink: h(0xF1F1EE), accent: h(0xFF6A4D), separator: .white.opacity(0.16),

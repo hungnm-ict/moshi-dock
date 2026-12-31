@@ -129,7 +129,7 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox } }
     func scale(_ a: PetActor) -> Double { scale(a, size) }
     func scale(_ a: PetActor, _ k: Double) -> Double { (Breed.all[a.kind]!.size) * 0.95 * k * st.config.petSize * (0.7 + 0.3 * (data(a.id)?.growth ?? 0)) }
 
-    static func lift(_ t: Theme) -> Double { t.id == .tau ? 7 : 0 }
+    static func lift(_ t: Theme) -> Double { [.tau: 7, .beca: 28, .giangsinh: 2][t.id] ?? 0 }
     /// Thú luôn đi trên mép dock, sau hàng biểu tượng. Biểu tượng phồng hay nhảy không nhấc thú theo.
     func ground(_ s: DockState) -> Double { DockController.margin + s.height + Pets.lift(st.theme) * s.k }
     /// Miệng thú, tính từ mặt đất.

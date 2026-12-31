@@ -34,8 +34,9 @@ struct DockLive: Seen {
             Color.clear
             if Scene.moves(th.id) {
                 StageHost(spec: StageSpec(theme: th.id, radius: th.radius, width: state.restW, height: state.height, scale: k, rate: Store.shared.config.smooth.rate, air: Skies.shared.air(th.id)),
-                          cars: Apps.shared.running.count, x: state.x0, y: y, width: state.total, run: state.run, low: Store.shared.config.rise == .bar || Store.shared.config.rise == .auto && state.under)
+                          cars: Apps.shared.running.count, x: state.x0, y: y, width: state.total, run: state.run, low: Store.shared.config.rise == .bar || Store.shared.config.rise == .auto && state.under, touch: th.id == .beca ? (state.touch, state.pull) : nil)
             }
+            if Touch.ids.contains(th.id), th.id != .beca { Touch(state: state, y: y, isLow: Store.shared.config.rise == .bar || Store.shared.config.rise == .auto && state.under) }
             if th.id == .dan {
                 Capsule().fill(LinearGradient(colors: [Color(hex: 0xFFB36B), Color(hex: 0xF0701C), Color(hex: 0xFFB36B)], startPoint: .leading, endPoint: .trailing)).frame(width: max(1, state.total - 56 * k), height: 1.6 * k)
                     .shadow(color: Color(hex: 0xF0701C, 0.8), radius: 3 * k).opacity(Music.shared.playing ? 1 : 0).animation(.easeInOut(duration: 0.6), value: Music.shared.playing).offset(x: state.x0 + 28 * k, y: y + (Scene.head + 3.4) * k)
