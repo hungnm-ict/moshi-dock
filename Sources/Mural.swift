@@ -4,11 +4,11 @@ import SwiftUI
 enum Mural {
     static let cities: [ThemeID] = [.bacgiang, .tokyo, .singapore, .london, .thuonghai]
     static let games: [ThemeID] = [.hamquy, .luuday, .anhhung, .longdat, .khoivuong]
-    static let ids = Set(cities + games)
+    static let ids = Set(cities + games + plates.map(\.theme.id))
     private static let focus: [ThemeID: Double] = [.bacgiang: 0.3, .tokyo: 0.36, .singapore: 0.42, .london: 0.36, .thuonghai: 0.62, .hamquy: 0.5, .luuday: 0.5, .anhhung: 0.5, .longdat: 0.5, .khoivuong: 0.5]
 
     static func span(_ L: Double) -> Double { max(L, 980) }
-    static func shift(_ id: ThemeID, _ L: Double) -> Double { (span(L) - L) * (focus[id] ?? 0.5) }
+    static func shift(_ id: ThemeID, _ L: Double) -> Double { (span(L) - L) * (focus[id] ?? book[id]?.focus ?? 0.5) }
 
     static func sky(_ id: ThemeID, _ i: Ink, _ L: Double) {
         switch id {
@@ -22,7 +22,7 @@ enum Mural {
         case .anhhung: anhhungSky(i, L)
         case .longdat: longdatSky(i, L); terrariaCenter(i, L * 0.5)
         case .khoivuong: khoivuongSky(i, L); craftCenter(i, L * 0.5)
-        default: break
+        default: book[id]?.sky(i, L)
         }
     }
     static func ground(_ id: ThemeID, _ i: Ink, _ L: Double, _ H: Double) {
@@ -37,7 +37,7 @@ enum Mural {
         case .anhhung: anhhungGround(i, L, H)
         case .longdat: longdatGround(i, L, H); terrariaDeep(i, L, H)
         case .khoivuong: khoivuongGround(i, L, H)
-        default: break
+        default: book[id]?.ground(i, L, H)
         }
     }
     static func rim(_ id: ThemeID) -> (UInt32, Double, Double) {
@@ -45,7 +45,7 @@ enum Mural {
         case .hamquy: (0x7A3A22, 0.8, 1.2)
         case .luuday: (0xA88A52, 0.75, 1.2)
         case .anhhung, .longdat, .khoivuong: (0x1A1410, 0.45, 1.2)
-        default: (0xFFFFFF, 0.22, 1)
+        default: book[id]?.rim ?? (0xFFFFFF, 0.22, 1)
         }
     }
 
@@ -307,6 +307,7 @@ extension Pen {
         guard part != Pen.floor else { return }
         Art.wide(g, tag + "up", CGRect(x: d, y: -64, width: L, height: 67), -d * k, top, k, keep: small) { Mural.sky(id, $0, V) }
         if live, id == .bacgiang { g.withCGContext { c in c.translateBy(x: (Mural.peak * V - d) * k, y: top); c.scaleBy(x: k, y: k); Mural.bacgiangStill(Ink(c: c)) } }
+        if live, Mural.book[id] != nil { g.withCGContext { c in c.translateBy(x: -d * k, y: top); c.scaleBy(x: k, y: k); Mural.propStill(id, Ink(c: c), V) } }
         if live, !Mural.cast(id).isEmpty { g.withCGContext { c in c.translateBy(x: (0.5 * V - d) * k, y: top); c.scaleBy(x: k, y: k); Mural.castStill(id, Ink(c: c)) } }
     }
 

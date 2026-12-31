@@ -4,25 +4,31 @@ enum ThemeID: String, Codable, CaseIterable, Identifiable {
     case kinh, suong, muc, phienda, dan, khay, gachbong, sonmai, thanchi, sapa, tau, caphe, tet, hanoi
     case bacgiang, tokyo, singapore, london, thuonghai
     case hamquy, luuday, anhhung, longdat, khoivuong
+    case riso, troixanh, deodem, dongho, catgiay, banve, thaibinh, hanoidem
+    case saigon, caurong, hue, dalat, dienbien, saigonmua
     var id: String { rawValue }
     init(from decoder: Decoder) throws { self = ThemeID(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .kinh }
 }
 
 /// Nhóm giao diện theo chủ đề, dùng chung cho Cài đặt và menu chuột phải.
 enum ThemeGroup: String, CaseIterable, Identifiable {
-    case diadiem, doithuong, trochoi, chatlieu, nen
+    case diadiem, thiennhien, giay, doithuong, trochoi, chatlieu, nen
     var id: String { rawValue }
     var title: String {
         switch self {
         case .diadiem: tr("Địa điểm", "Places")
+        case .thiennhien: tr("Thiên nhiên và lễ", "Nature and holidays")
+        case .giay: tr("Tranh và giấy", "Prints and paper")
         case .doithuong: tr("Đời thường", "Everyday")
         case .trochoi: tr("Trò chơi", "Games")
         case .chatlieu: tr("Chất liệu", "Materials")
         case .nen: tr("Nền đơn giản", "Plain")
         }
     }
-    var ids: [ThemeID] {
+    var ids: [ThemeID] { base + Mural.plates.filter { $0.group == self }.map(\.theme.id) }
+    private var base: [ThemeID] {
         switch self {
+        case .thiennhien, .giay: []
         case .diadiem: [.hanoi, .sapa] + Mural.cities
         case .doithuong: [.caphe, .tau, .tet]
         case .trochoi: Mural.games
@@ -69,7 +75,7 @@ struct Theme {
         default: accent }
     }
     /// Nền rối mắt thì lót thẻ dưới biểu tượng đầu dock và thùng rác.
-    var busy: Bool { [.sonmai, .gachbong, .khoivuong, .longdat, .anhhung].contains(id) }
+    var busy: Bool { Mural.book[id]?.isBusy ?? [.sonmai, .gachbong, .khoivuong, .longdat, .anhhung].contains(id) }
 
     /// Biểu tượng thời tiết nhiều màu có mây trắng, chìm trên bảng sáng.
     static var skyMode: SymbolRenderingMode { isDark ? .multicolor : .monochrome }
@@ -83,9 +89,10 @@ struct Theme {
 
     static let rec = Color(hex: 0xF0443A)
     static func h(_ x: UInt32, _ a: Double = 1) -> Color { Color(hex: x, a) }
-    private static func t(_ f: UInt32, _ fa: Double, _ i: UInt32, _ s: UInt32, _ l: UInt32 = 0, _ la: Double = 0) -> TileLook { TileLook(fill: h(f, fa), ink: h(i), sub: h(s), line: h(l, la)) }
+    static func t(_ f: UInt32, _ fa: Double, _ i: UInt32, _ s: UInt32, _ l: UInt32 = 0, _ la: Double = 0) -> TileLook { TileLook(fill: h(f, fa), ink: h(i), sub: h(s), line: h(l, la)) }
 
-    static let list: [Theme] = [
+    static let list: [Theme] = first + Mural.plates.map(\.theme)
+    private static let first: [Theme] = [
         Theme(id: .kinh, names: ("Kính", "Glass"), notes: ("Kính của macOS, theo sáng tối của máy", "macOS glass, follows your Mac's light and dark"), ink: .primary, accent: .accentColor, separator: .primary.opacity(0.2),
               tile: TileLook(fill: .primary.opacity(0.055), ink: .primary, sub: .secondary, line: .clear), radius: 26, tileRadius: 15, scheme: nil),
         Theme(id: .suong, names: ("Sương mờ", "Frost"), notes: ("Kính trắng đục như ô cửa mùa lạnh", "Milky glass, like a window in winter"), ink: h(0x2B3942), accent: h(0x2F7F97), separator: h(0x2B3942, 0.22),

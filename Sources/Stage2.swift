@@ -17,7 +17,9 @@ extension Stage {
         case .anhhung: band(0); quest()
         case .longdat: skyClouds(4, 2.6); band(0); terraria()
         case .khoivuong: skyClouds(4, 4.4); band(0); craft()
-        default: band(0)
+        default:
+            band(0)
+            if let plate = Mural.book[spec.theme] { perform(plate.props); plate.act(self) }
         }
     }
 
