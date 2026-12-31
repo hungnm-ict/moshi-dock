@@ -6,9 +6,9 @@ enum PlayKind: String, CaseIterable, Identifiable {
     case tag        // hai con tự rủ nhau đuổi, không có trong danh sách chọn
     static let menu: [PlayKind] = [.ball, .wand, .butterfly, .bubbles, .hide, .dance]
     var id: String { rawValue }
-    var title: String { switch self { case .ball: "Ném bóng"; case .wand: "Cần câu"; case .butterfly: "Đuổi bướm"; case .bubbles: "Bong bóng"; case .hide: "Trốn tìm"; case .dance: "Nhảy múa"; case .tag: "Đuổi nhau" } }
-    var symbol: String { switch self { case .ball: sign("tennisball", "circle.circle"); case .wand: "wand.and.rays"; case .butterfly: "camera.macro"; case .bubbles: sign("bubbles.and.sparkles", "sparkles"); case .hide: "eyes"; case .dance: "music.note"; case .tag: "hare" } }
-    var note: String { switch self { case .ball: "Chạy theo, tha bóng về"; case .wand: "Rê chuột trên dock để nhử"; case .butterfly: "Rình bướm, bướm đậu lên mũi"; case .bubbles: "Nhảy lên làm vỡ"; case .hide: "Bấm vào lúc thú ló đầu"; case .dance: "Cả đàn nhún theo nhịp"; case .tag: "" } }
+    var title: String { switch self { case .ball: tr("Ném bóng", "Throw a ball"); case .wand: tr("Cần câu", "Teaser wand"); case .butterfly: tr("Đuổi bướm", "Chase a butterfly"); case .bubbles: tr("Bong bóng", "Bubbles"); case .hide: tr("Trốn tìm", "Hide and seek"); case .dance: tr("Nhảy múa", "Dance"); case .tag: tr("Đuổi nhau", "Tag") } }
+    var symbol: String { switch self { case .ball: "tennisball"; case .wand: "wand.and.rays"; case .butterfly: "camera.macro"; case .bubbles: "bubbles.and.sparkles"; case .hide: "eyes"; case .dance: "music.note"; case .tag: "hare" } }
+    var note: String { switch self { case .ball: tr("Chạy theo, tha bóng về", "Runs after it and brings it back"); case .wand: tr("Rê chuột trên dock để nhử", "Move the pointer over the dock to tease"); case .butterfly: tr("Rình bướm, bướm đậu lên mũi", "Stalks a butterfly that lands on its nose"); case .bubbles: tr("Nhảy lên làm vỡ", "Jumps up to pop them"); case .hide: tr("Bấm vào lúc thú ló đầu", "Click when the pet peeks out"); case .dance: tr("Cả đàn nhún theo nhịp", "Everyone moves to the beat"); case .tag: "" } }
 }
 
 struct Bubble: Identifiable { var id: Int; var x: Double; var y: Double; var r: Double; var up: Double; var pop = -1.0 }

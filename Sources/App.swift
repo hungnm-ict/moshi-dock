@@ -1,3 +1,4 @@
+import ScreenCaptureKit
 import AppKit
 import SwiftUI
 
@@ -6,28 +7,18 @@ import SwiftUI
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--guard"), a.count > i + 1, let p = pid_t(a[i + 1]) { SystemDock.runGuard(p) }
         if let i = a.firstIndex(of: "--scene-sheet") { MainActor.assumeIsolated { SceneSheet.write(a[i + 1], Double(a[i + 2])!, a[(i + 3)...].compactMap(ThemeID.init)) }; return }
+        if let i = a.firstIndex(of: "--stage-sheet") { MainActor.assumeIsolated { SceneSheet.stage(a[i + 1], a[i + 3].split(separator: ",").compactMap { Double($0) }, ThemeID(rawValue: a[i + 2])!) }; return }
         if let i = a.firstIndex(of: "--pet-panel") { MainActor.assumeIsolated { SceneSheet.panel(a[i + 1]) }; return }
         if let i = a.firstIndex(of: "--tile-sheet") { MainActor.assumeIsolated { TileSheet.write(a[i + 1], ThemeID(rawValue: a[i + 2])!) }; return }
-        if let i = a.firstIndex(of: "--promo") { MainActor.assumeIsolated { Promo.dock(a[i + 1], ThemeID(rawValue: a[i + 2])!, Double(a[i + 3])!, Double(a[i + 4])!, Double(a[i + 5])!, a.count > i + 6 ? a[i + 6] : "") }; return }
-        if let i = a.firstIndex(of: "--promo-film") { MainActor.assumeIsolated { Promo.film(a[i + 1], ThemeID(rawValue: a[i + 2])!, Double(a[i + 3])!, Double(a[i + 4])!, Double(a[i + 5])!, Double(a[i + 6])!, a.count > i + 7 ? a[i + 7] : "") }; return }
-        if let i = a.firstIndex(of: "--promo-tile") { MainActor.assumeIsolated { Promo.tile(a[i + 1], ThemeID(rawValue: a[i + 2])!, a[i + 3], Double(a[i + 4])!) }; return }
-        if let i = a.firstIndex(of: "--promo-pet") { MainActor.assumeIsolated { Promo.pet(a[i + 1], PetKind(rawValue: a[i + 2])!, a[i + 3], Double(a[i + 4])!) }; return }
+        if let i = a.firstIndex(of: "--window-sheet") { MainActor.assumeIsolated { TileSheet.window(a[i + 1], a[i + 2], a.contains("dark")) }; return }
+        if let i = a.firstIndex(of: "--tile-dock") { MainActor.assumeIsolated { TileSheet.dock(a[i + 1], a.contains("dark")) }; return }
         if let i = a.firstIndex(of: "--swatches") { MainActor.assumeIsolated { SceneSheet.swatches(a[i + 1]) }; return }
-        if let i = a.firstIndex(of: "--art-sheet") { MainActor.assumeIsolated { ArtSheet.write(a[i + 1], Double(a[i + 2])!, extra: a.count > i + 3) }; return }
         if let i = a.firstIndex(of: "--pet-sheet") { MainActor.assumeIsolated { CritterSheet.write(a[i + 1], Double(a[i + 2])!, a.count > i + 3 ? a[(i + 3)...].compactMap(PetKind.init) : PetKind.allCases) }; return }
         if a.contains("--can-capture") { exit(CGPreflightScreenCaptureAccess() ? 0 : 1) }
         if a.contains("--restore-dock") { SystemDock.restore(); return }
         if a.contains("--hide-dock-test") { print(SystemDock.hide()); return }
         let app = NSApplication.shared
         if let i = a.firstIndex(of: "--badges"), a.count > i + 1 { try? Apps.badgeReport().write(toFile: a[i + 1], atomically: true, encoding: .utf8); return }
-        if a.contains("--backdrops") { // đo thời gian vẽ nền từng giao diện
-            let only = ProcessInfo.processInfo.environment["BEN_ONLY"]
-            for t in ThemeID.allCases where only == nil || only!.split(separator: ",").contains(Substring(t.rawValue)) { var o = t.rawValue
-                for w in [true, false] { Backdrop.purge(); let q = CACurrentMediaTime(); _ = Backdrop.image(t, 1, 72, wide: w); o += String(format: " %.0f", (CACurrentMediaTime() - q) * 1000) }
-                if let d = ProcessInfo.processInfo.environment["BEN_OUT"] { for tiled in [true, false] { if let c = Backdrop.shot(t, 1, 72, 3400, tiled: tiled) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(d)/\(t.rawValue)-\(tiled).png")) } } }
-                print(o); fflush(stdout) }
-            return
-        }
         if a.contains("--login-status") { print(SystemDock.loginStatus == .on); return }
         if let i = a.firstIndex(of: "--icon"), a.count > i + 1 { AppIcon.write(a[i + 1]); return }
         app.setActivationPolicy(.accessory)
@@ -52,8 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let me = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "-").filter { $0.processIdentifier != getpid() && $0.activationPolicy != .prohibited }
-        if ProcessInfo.processInfo.environment["BEN_HOME"] == nil, let o = me.first { o.bring(); exit(0) }
+        if ProcessInfo.processInfo.environment["DOCK_HOME"] == nil, let o = me.first { o.bring(); exit(0) }
 
+        if let look = ProcessInfo.processInfo.environment["DOCK_LOOK"] { NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua) }
         signal(SIGTERM, SIG_IGN)
         term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main); term?.setEventHandler { RunLoop.main.perform { NSApp.terminate(nil) } /* ngoài hàng đợi chính, để còn chờ được video chốt tệp */ }; term?.resume()
         Pulse.at("đọc cấu hình"); let store = Store.shared; Pulse.lighten(&store.config)
@@ -92,19 +84,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // Chuyển sang app khác thì đóng bảng đang mở, nếu không dock bị giữ lại mãi.
             if let a = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, a.processIdentifier != getpid(), a.activationPolicy == .regular { Popup.shared.close() }
         }
+        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in self?.docks.forEach { $0.tune() } }
         var healed = Date.distantPast
         Pulse.at("tìm Dock macOS"); _ = Motion.watch; watchTab(); SystemDock.findBar()
-        every(0.7) { [weak self] in guard let self else { return }; self.docks.forEach { $0.settle(); $0.checkCover(); $0.checkPointer() }; if ProcessInfo.processInfo.environment["BEN_SELFTEST"] == nil { Room.shared.tick(self.docks) } }
+        every(0.7) { [weak self] in guard let self else { return }; self.docks.forEach { $0.settle(); $0.checkCover(); $0.checkPointer() }; if ProcessInfo.processInfo.environment["DOCK_SELFTEST"] == nil { Room.shared.tick(self.docks) } }
         every(3) {
             // Dock macOS bị trả lại ngoài ý muốn thì ẩn lại.
             if store.config.replaceDock, !SystemDock.isHidden, Date().timeIntervalSince(healed) > 30 { healed = Date(); SystemDock.hide() }
-            SystemDock.findBar()
         }
-        every(0.2) { [weak self] in guard self?.fakeMouse == false else { return }; let o = SystemDock.barShowing; self?.docks.forEach { if $0.overview != o { $0.overview = o } } }
-        every(2) { if self.uses(.system) { SystemStats.shared.tick() } }
-        every(2) { if self.uses(.music), !self.fakeMouse || ProcessInfo.processInfo.environment["BEN_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["BEN_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
-        every(0.8) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
-        every(60) { Updater.shared.tick() }; DispatchQueue.main.asyncAfter(deadline: .now() + 20) { Updater.shared.tick() }
+        every(10) { SystemDock.findBar() }
+        every(0.4) { [weak self] in guard self?.fakeMouse == false else { return }; let o = SystemDock.barShowing; self?.docks.forEach { if $0.overview != o { $0.overview = o } } }
+        every(3) { if self.uses(.system) { SystemStats.shared.tick() } }
+        every(2) { if self.uses(.music), !self.fakeMouse || ProcessInfo.processInfo.environment["DOCK_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["DOCK_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
+        every(1.5) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
         every(30) { [weak self] in self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
         Pulse.at("tiện ích, thùng rác, nhạc"); refreshWidgets(); Trash.shared.tick(); _ = Music.shared; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }
         Apps.shared.setBadges(store.config.badges)
@@ -121,44 +113,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             default: Voice.shared.toggle() }
         }
         HotKeys.install()
-        Pulse.at("màn chào"); if !store.config.welcomed { openWelcome() }
+        Pulse.at("màn chào"); if !store.config.welcomed, !isTrial { openWelcome() }
         Pulse.at("đã mở xong"); DispatchQueue.main.async { Pulse.settled() }
-        if ProcessInfo.processInfo.environment["BEN_MODAL"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let a = NSAlert(); a.messageText = "Thử hộp thoại để lâu"; a.runModal() } }
-        if let h = ProcessInfo.processInfo.environment["BEN_HANG"].flatMap(Double.init) { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Pulse.at("kẹt giả để thử"); Thread.sleep(forTimeInterval: h) } }
+        if ProcessInfo.processInfo.environment["DOCK_MODAL"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let a = NSAlert(); a.messageText = "Thử hộp thoại để lâu"; a.runModal() } }
+        if let h = ProcessInfo.processInfo.environment["DOCK_HANG"].flatMap(Double.init) { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Pulse.at("kẹt giả để thử"); Thread.sleep(forTimeInterval: h) } }
         let args = CommandLine.arguments
         if args.contains("--relaunch-test") { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.relaunch("capture") } }
         if let i = args.firstIndex(of: "--panel"), args.count > i + 1, let k = WidgetKind(rawValue: args[i + 1]) { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.show(k) } }
         let env = ProcessInfo.processInfo.environment
-        if env["BEN_ASK"] != nil { Task { @MainActor in await Updater.shared.check(); print("HOI", Updater.shared.step, Updater.shared.notes.count); fflush(stdout); AskWindow.shared.show(front: false)
-            if let k = ["ngay": "\r", "sau": "\u{1b}"][env["BEN_ASK"]!] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { AskWindow.shared.press(k) }; DispatchQueue.main.asyncAfter(deadline: .now() + 8) { print("BUOC CAP NHAT", Updater.shared.step); fflush(stdout) } } } }
-        if env["BEN_UPDATE"] != nil { Task { @MainActor in let u = Updater.shared; print("BAN", Updater.current, "tu cai:", u.canInstall); await u.check(); print("HOI", u.step); await u.load(); print("TAI", u.step); fflush(stdout); if env["BEN_UPDATE"] == "cai" { u.install() } else { exit(0) } } }
-        if let t = env["BEN_SNDTEST"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.soundTest(t) } }
-        if let id = env["BEN_MOUSE"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if let c = self.docks.first, let s = c.slot(id: id) { c.pointer(NSPoint(x: c.panel.frame.minX + s.x + s.w / 2, y: c.panel.frame.minY + 35)) } } }
-        if env["BEN_LOG"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { for w in NSApp.windows where w.isVisible && w.frame.height > 60 { print("WIN", w.windowNumber, w.title); fflush(stdout) } } }
-        if let p = env["BEN_PET"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { for a in Pets.shared.actors { switch p { case "eat": Pets.shared.feed(a.id); case "play": Pets.shared.play(a.id); case let q where q.contains(","): if a === Pets.shared.actors[0] { for (i, x) in q.split(separator: ",").enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 6) { print("CHOI", x); fflush(stdout); switch x { case "eat": Pets.shared.feed(a.id); case "love": Pets.shared.stroke(a.id); default: if let k = PlayKind(rawValue: String(x)) { Pets.shared.play(a.id, k) } } } } }; case "sleep": Pets.shared.nap(a.id); case "love": Pets.shared.stroke(a.id); default: break } } } }
-        if env["BEN_FPS"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { guard let c = self.docks.first else { return }; let n = c.frames, m = c.state.frame, u = clock(); c.worst = 0; c.slow = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 6) { print(String(format: "nhịp %.0f, vẽ %.0f hình/giây, CPU %.1f%%, khung chậm nhất %.0f ms, %d khung trễ", Double(c.frames - n) / 6, Double(c.state.frame - m) / 6, Double(clock() - u) / 1e6 / 6 * 100, c.worst * 1000, c.slow)); fflush(stdout) } } }
-        if let r = env["BEN_RING"] { for d in [2, 4.2, 7.7] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { self.docks.first?.pointer(NSPoint(x: 5, y: 900)); Apps.shared.badges[r] = "3"; self.docks.forEach { $0.ring(r) }; for p in self.docks.flatMap(\.pops) { print("NHAY", p.windowNumber, p.frame); fflush(stdout) } } } }
-        if env["BEN_RECTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.recTest() } }
-        if env["BEN_FAKEREC"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { Capture.shared.since = Date(); Voice.shared.since = Date(); Voice.shared.levels = (0..<48).map { 0.15 + 0.8 * Ben.hash($0) } } }
-        if env["BEN_SHOTRECT"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Capture.shared.shot(.full) } }
-        if env["BEN_PICKTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { RegionPicker.selfTest() } }
-        if env["BEN_SOAK"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.soak() } }
-        if env["BEN_KEO"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.dragDemo() } }
-        if env["BEN_SELFTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.selfTest() } }
-        if env["BEN_ARRANGE"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { guard let c = self.docks.first, let s = c.slot(id: "w:weather") else { return }
-            let d = env["BEN_ARRANGE"] == "in"; Arranger.shared.editing = true; Arranger.shared.begin(.focus, NSPoint(x: c.panel.frame.midX, y: 500), fromDock: false); Arranger.shared.move(d ? c.screenPoint(CGPoint(x: s.x + s.w / 2 + 6, y: 40)) : NSPoint(x: c.panel.frame.midX, y: 500)) } }
+        if let t = env["DOCK_SNDTEST"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.soundTest(t) } }
+        if let id = env["DOCK_MOUSE"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if let c = self.docks.first, let s = c.slot(id: id) { c.pointer(NSPoint(x: c.panel.frame.minX + s.x + s.w / 2, y: c.panel.frame.minY + 35)) } } }
+        if env["DOCK_LOG"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { for w in NSApp.windows where w.isVisible && w.frame.height > 60 { print("WIN", w.windowNumber, w.title); fflush(stdout) } } }
+        if let p = env["DOCK_PET"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { for a in Pets.shared.actors { switch p { case "eat": Pets.shared.feed(a.id); case "play": Pets.shared.play(a.id); case let q where q.contains(","): if a === Pets.shared.actors[0] { for (i, x) in q.split(separator: ",").enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 6) { print("CHOI", x); fflush(stdout); switch x { case "eat": Pets.shared.feed(a.id); case "love": Pets.shared.stroke(a.id); default: if let k = PlayKind(rawValue: String(x)) { Pets.shared.play(a.id, k) } } } } }; case "sleep": Pets.shared.nap(a.id); case "love": Pets.shared.stroke(a.id); default: break } } } }
+        if env["DOCK_FPS"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { guard let c = self.docks.first else { return }; let n = c.frames, m = c.state.frame, u = clock(); c.worst = 0; c.slow = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 6) { print(String(format: "nhịp %.0f, vẽ %.0f hình/giây, CPU %.1f%%, khung chậm nhất %.0f ms, %d khung trễ", Double(c.frames - n) / 6, Double(c.state.frame - m) / 6, Double(clock() - u) / 1e6 / 6 * 100, c.worst * 1000, c.slow)); for d in self.docks { print("DOCK", Int(d.panel.frame.width), "run", d.state.run, d.why) }; fflush(stdout) } } }
+        if let r = env["DOCK_RING"] { for d in [2, 4.2, 7.7] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { self.docks.first?.pointer(NSPoint(x: 5, y: 900)); Apps.shared.badges[r] = "3"; self.docks.forEach { $0.ring(r) }; for p in self.docks.flatMap(\.pops) { print("NHAY", p.windowNumber, p.frame); fflush(stdout) } } } }
+        if let s = env["DOCK_SNAP"]?.split(separator: ",").map(String.init), s.count > 1 {
+            for (i, d) in s.dropFirst().compactMap(Double.init).enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + d) { Task { @MainActor in await self.snap("\(s[0])-\(i + 1).png") } } }
+        }
+        if env["DOCK_RECTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.recTest() } }
+        if env["DOCK_FAKEREC"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { Capture.shared.since = Date(); Voice.shared.since = Date(); Voice.shared.levels = (0..<48).map { 0.15 + 0.8 * MoshiDock.hash($0) } } }
+        if env["DOCK_SHOTRECT"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Capture.shared.shot(.full) } }
+        if env["DOCK_PICKTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { RegionPicker.selfTest() } }
+        if env["DOCK_SOAK"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.soak() } }
+        if env["DOCK_KEO"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.dragDemo() } }
+        if env["DOCK_SELFTEST"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.selfTest() } }
+        if env["DOCK_ARRANGE"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { guard let c = self.docks.first, let s = c.slot(id: "w:weather") else { return }
+            let d = env["DOCK_ARRANGE"] == "in"; Arranger.shared.editing = true; Arranger.shared.begin(.focus, NSPoint(x: c.panel.frame.midX, y: 500), fromDock: false); Arranger.shared.move(d ? c.screenPoint(CGPoint(x: s.x + s.w / 2 + 6, y: 40)) : NSPoint(x: c.panel.frame.midX, y: 500)) } }
         // Bấm thử vào bảng đang mở, toạ độ tính từ góc trên trái.
-        if let t = env["BEN_PRESS"]?.split(separator: ",").compactMap({ Double($0) }), t.count == 2 { DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+        if let t = env["DOCK_PRESS"]?.split(separator: ",").compactMap({ Double($0) }), t.count == 2 { DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
             guard let w = NSApp.windows.first(where: { $0.isVisible && $0.level.rawValue == 101 }) else { print("không có bảng"); fflush(stdout); return }
             for (k, d) in [(NSEvent.EventType.leftMouseDown, 0.0), (.leftMouseUp, 0.12)] { DispatchQueue.main.asyncAfter(deadline: .now() + d) {
                 if let e = NSEvent.mouseEvent(with: k, location: CGPoint(x: t[0], y: w.frame.height - t[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) { w.sendEvent(e) }
                 if k == .leftMouseUp { print("đã bấm, key:", w.isKeyWindow, "bảng còn:", w.isVisible); fflush(stdout) } } }
         } }
-        if let t = env["BEN_MEDIA"], t.contains("http") { Music.shared.demo(t) }
-        if env["BEN_LOG"] == "menu" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { for r in Apps.shared.running { let t = CACurrentMediaTime(), m = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)); let n = Apps.shared.windows(r.pid).count   // không in tên cửa sổ
-            print("MENU", Apps.shared.name(r.path), String(format: "%.0f ms", (CACurrentMediaTime() - t) * 1000), "|", m.items.dropFirst(min(12, n)).map { $0.isSeparatorItem ? "—" : $0.title + ($0.submenu != nil ? " ▸" : "") + ($0.isEnabled ? "" : " (tắt)") }.joined(separator: " · "), "|", (m.items.first { $0.title == "Tất cả lệnh" }?.submenu?.items.map(\.title) ?? []).joined(separator: ",")) }; fflush(stdout) } }
-        if let t = env["BEN_PRESS"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if let r = Apps.shared.running.first(where: { $0.path.hasSuffix(t) }), let i = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)).items.first(where: { $0.title.hasPrefix("New ") }) { print("BAM", i.title); fflush(stdout); _ = i.target?.perform(i.action, with: i) } } }
-        if let t = env["BEN_OPEN"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.debugOpen(t) } }
+        if let t = env["DOCK_MEDIA"], t.contains("http") { Music.shared.demo(t) }
+        if env["DOCK_LOG"] == "menu" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { for r in Apps.shared.running { let t = CACurrentMediaTime(), m = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)); let n = Apps.shared.windows(r.pid).count   // không in tên cửa sổ
+            print("MENU", Apps.shared.name(r.path), String(format: "%.0f ms", (CACurrentMediaTime() - t) * 1000), "|", m.items.dropFirst(min(12, n)).map { $0.isSeparatorItem ? "—" : $0.title + ($0.submenu != nil ? " ▸" : "") + ($0.isEnabled ? "" : " (tắt)") }.joined(separator: " · "), "|", (m.items.first { $0.title == tr("Tất cả lệnh", "All commands") }?.submenu?.items.map(\.title) ?? []).joined(separator: ",")) }; fflush(stdout) } }
+        if let t = env["DOCK_PRESS"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if let r = Apps.shared.running.first(where: { $0.path.hasSuffix(t) }), let i = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)).items.first(where: { $0.title.hasPrefix("New ") }) { print("BAM", i.title); fflush(stdout); _ = i.target?.perform(i.action, with: i) } } }
+        if let t = env["DOCK_OPEN"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.debugOpen(t) } }
     }
     /// Đang quay hay ghi âm mà thoát thì chốt tệp xong mới thoát.
     func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
@@ -168,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func recordingChanged() {
         let on = Capture.shared.on || Voice.shared.on
-        item?.button?.image = NSImage(systemSymbolName: on ? "record.circle.fill" : "dock.rectangle", accessibilityDescription: on ? "Dock Studio đang ghi" : "Dock Studio")
+        item?.button?.image = NSImage(systemSymbolName: on ? "record.circle.fill" : "dock.rectangle", accessibilityDescription: on ? tr("Moshi Dock đang ghi", "Moshi Dock is recording") : "Moshi Dock")
         item?.button?.contentTintColor = on ? .systemRed : nil
     }
     func show(_ k: WidgetKind, key: Bool = false) {
@@ -178,7 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func watchTab() { withObservationTracking { _ = nav.tab } onChange: { [weak self] in DispatchQueue.main.async { self?.docks.forEach { $0.sync() }; self?.watchTab() } } }
     private var purge: DispatchWorkItem?
     /// Bỏ ảnh vẽ sẵn của theme và cỡ cũ. Đợi một nhịp để lúc kéo thanh cỡ không phải vẽ lại liên tục.
-    func purgeSoon() { purge?.cancel(); let w = DispatchWorkItem { Art.purge(); Backdrop.purge(); PetArt.purge(); malloc_zone_pressure_relief(nil, 0) }; purge = w; DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w) }
+    func purgeSoon() { purge?.cancel(); let w = DispatchWorkItem { Art.purge(); Stage.purge(); Backdrop.purge(); PetArt.purge(); malloc_zone_pressure_relief(nil, 0) }; purge = w; DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w) }
     func syncDocks() { docks.forEach { $0.sync() }; if Arranger.shared.editing { refreshWidgets() } }
     var tileScale: Double { (docks.first?.state.k ?? 1) * Store.shared.config.iconSize / 46 }
     /// Dock nằm dưới con trỏ, nới thêm một khoảng phía trên cho dễ thả.
@@ -188,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func relaunch(_ panel: String? = nil) {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = ["-c", "while kill -0 $1 2>/dev/null; do sleep 0.1; done; open \"$0\" ${2:+--args --panel $2}", Bundle.main.bundlePath, "\(getpid())", panel ?? ""]
-        if ProcessInfo.processInfo.environment["BEN_HOME"] == nil { guard (try? p.run()) != nil else { return } }      // lúc thử thì chỉ thoát, không mở app thật
+        if ProcessInfo.processInfo.environment["DOCK_HOME"] == nil { guard (try? p.run()) != nil else { return } }      // lúc thử thì chỉ thoát, không mở app thật
         relaunching = true; NSApp.terminate(nil)
     }
     func applicationWillTerminate(_ n: Notification) { Store.shared.saveNow(); if !relaunching { SystemDock.restore() } }
@@ -196,11 +188,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func every(_ t: Double, _ f: @escaping () -> Void) { let x = Timer(timeInterval: t, repeats: true) { _ in f() }; x.tolerance = t * 0.2; RunLoop.main.add(x, forMode: .common); timers.append(x) }
     private func uses(_ k: WidgetKind) -> Bool { Store.shared.ws.widgets.contains(k) || Arranger.shared.editing && k != .clipboard }
-    private func refreshWidgets() { if uses(.weather) { Weather.shared.tick() }; if uses(.system) { SystemStats.shared.tick() }; if uses(.quota), !fakeMouse || ProcessInfo.processInfo.environment["BEN_QUOTA"] != nil { Quota.shared.tick() } }
-    let fakeMouse = ProcessInfo.processInfo.environment["BEN_MOUSE"] != nil
+    private func refreshWidgets() { if uses(.weather) { Weather.shared.tick() }; if uses(.system) { SystemStats.shared.tick() }; if uses(.quota), !fakeMouse || ProcessInfo.processInfo.environment["DOCK_QUOTA"] != nil { Quota.shared.tick() } }
+    let fakeMouse = ProcessInfo.processInfo.environment["DOCK_MOUSE"] != nil
     private func moved() { if fakeMouse { return }; let p = NSEvent.mouseLocation; docks.forEach { $0.pointer(p) } }
     /// Những phần cấu hình làm đổi bố cục dock.
-    private func key() -> String { let c = Store.shared.config, w = Store.shared.ws; return "\(c.current)|\(c.iconSize)|\(c.magnifyOn)|\(c.magnify)|\(c.showOtherRunning)|\(c.city.name)|\(w.apps)|\(w.folders)|\(w.widgets)|\((w.spans ?? [:]).sorted { $0.key < $1.key })" }
+    private func key() -> String { let c = Store.shared.config, w = Store.shared.ws; return "\(c.language)|\(c.current)|\(c.iconSize)|\(c.magnifyOn)|\(c.magnify)|\(c.showOtherRunning)|\(c.city.name)|\(w.apps)|\(w.folders)|\(w.widgets)|\((w.spans ?? [:]).sorted { $0.key < $1.key })" }
     private func observeRunning() {
         withObservationTracking { _ = Apps.shared.running } onChange: { [weak self] in
             DispatchQueue.main.async { self?.docks.forEach { $0.rebuild() }; self?.observeRunning() }
@@ -208,15 +200,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func buildDocks() {
         Popup.shared.close()
-        let want = Store.shared.config.allScreens ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
+        let pick = ProcessInfo.processInfo.environment["DOCK_SCREEN"].flatMap(Int.init) ?? 0
+        let want = Store.shared.config.allScreens ? NSScreen.screens : Array(NSScreen.screens.dropFirst(min(pick, NSScreen.screens.count - 1)).prefix(1))
         docks.forEach { $0.close() }
         docks = want.map(DockController.init)
         docks.first?.state.primary = true
     }
 
+    private let isTrial = ProcessInfo.processInfo.environment["DOCK_HOME"] != nil
     private func buildMenuBar() {
+        guard !isTrial else { return }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "Dock Studio")
+        item.button?.image = NSImage(systemSymbolName: "dock.rectangle", accessibilityDescription: "Moshi Dock")
         let m = NSMenu(); m.delegate = self; item.menu = m
     }
     func setReplace(_ on: Bool) {
@@ -228,24 +223,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Popup.shared.close()
         if let t { nav.tab = t }
         if settings == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.title = "Cài đặt Dock Studio"; w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 760, height: 600))
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            w.title = tr("Cài đặt Moshi Dock", "Moshi Dock Settings"); w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 820, height: 640))
             w.isReleasedWhenClosed = false; w.delegate = self; w.center(); settings = w
         }
         Arranger.shared.editing = nav.tab == .widgets; front(); settings?.makeKeyAndOrderFront(nil); settings?.orderFrontRegardless(); docks.forEach { $0.sync() }
     }
     private func openWelcome() {
         let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        w.title = "Dock Studio"; w.contentViewController = NSHostingController(rootView: WelcomeView { [weak w] in w?.close() })
+        w.title = "Moshi Dock"; w.contentViewController = NSHostingController(rootView: WelcomeView { [weak w] in w?.close() })
         w.isReleasedWhenClosed = false; w.delegate = self; w.center(); welcome = w
         front(); w.makeKeyAndOrderFront(nil); w.orderFrontRegardless()
     }
     func windowWillClose(_ n: Notification) {
-        if n.object as? NSWindow === settings { Arranger.shared.editing = false; let w = settings; settings = nil; purgeSoon(); DispatchQueue.main.async { w?.contentViewController = nil } }
+        if n.object as? NSWindow === settings { Arranger.shared.editing = false; nav.query = ""; nav.spot = nil; let w = settings; settings = nil; purgeSoon(); DispatchQueue.main.async { w?.contentViewController = nil } }
         if n.object as? NSWindow === welcome { Store.shared.config.welcomed = true }
         DispatchQueue.main.async { self.docks.forEach { $0.sync() } }
     }
-    /// BEN_KEO=1: tự cầm một app kéo qua lại trong 3 giây để xem và quay lại chuyển động.
+    /// DOCK_KEO=1: tự cầm một app kéo qua lại trong 3 giây để xem và quay lại chuyển động.
     private func dragDemo() {
         guard let c = docks.first, let v = c.panel.contentView, Store.shared.ws.apps.count > 5 else { return }
         func ev(_ t: NSEvent.EventType, _ p: CGPoint) -> NSEvent { NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: 0, windowNumber: c.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)! }
@@ -256,6 +251,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             v.mouseDragged(with: ev(.leftMouseDragged, p)); if u >= 1 { t.invalidate(); v.mouseUp(with: ev(.leftMouseUp, p)) }
         }
     }
+    @MainActor private func snap(_ path: String) async {
+        do {
+            let all = try await SCShareableContent.currentProcess
+            for (i, w) in all.windows.filter({ w in w.owningApplication?.processID == getpid() && w.frame.height > 60 && NSApp.windows.contains { $0.windowNumber == Int(w.windowID) && $0.isVisible } }).sorted(by: { a, _ in a.title == "Moshi Dock" }).enumerated() {
+                let c = SCStreamConfiguration(); let z = docks.first?.panel.backingScaleFactor ?? 2; c.width = Int(w.frame.width * z); c.height = Int(w.frame.height * z); c.showsCursor = false; c.ignoreShadowsSingleWindow = true
+                let img = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w), configuration: c)
+                try NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: i == 0 ? path : path + "-\(i).png"))
+            }
+            print("CHUP", all.windows.map { "\($0.title ?? "-") \(Int($0.frame.width))x\(Int($0.frame.height)) \($0.windowLayer)" })
+        } catch { print("CHUP hỏng", error) }
+        fflush(stdout)
+    }
     /// Giả lập chuột trong chính cửa sổ dock để kiểm tra mà không đụng con trỏ thật.
     private func selfTest() {
         guard let c = docks.first, let v = c.panel.contentView else { return }
@@ -263,7 +270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         func mid(_ p: String) -> CGPoint { let s = c.slot(id: "a:" + p)!; return CGPoint(x: s.x + s.w / 2, y: 35) }
         func check(_ n: String, _ ok: Bool) { print(ok ? "OK  " : "HONG", n); fflush(stdout) }
         welcome?.close()        // cửa sổ chào mừng giữ dock hiện, làm sai các bài thử ẩn
-        if ProcessInfo.processInfo.environment["BEN_SELFTEST"] == "thu" { petTest(c, v, ev, check); print("HET"); fflush(stdout); return }
+        if ProcessInfo.processInfo.environment["DOCK_SELFTEST"] == "thu" { petTest(c, v, ev, check); print("HET"); fflush(stdout); return }
         let s = Store.shared, a = s.ws.apps
         v.mouseDown(with: ev(.leftMouseDown, mid(a[1])))
         for k in 1...6 { let p = mid(a[1]), q = mid(a[4]); v.mouseDragged(with: ev(.leftMouseDragged, CGPoint(x: p.x + (q.x + 12 - p.x) * Double(k) / 6, y: 35))) }
@@ -284,7 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let x = c.slot(id: "ws")!, p = CGPoint(x: x.x + 5, y: 30)
         v.mouseDown(with: ev(.leftMouseDown, p)); v.mouseUp(with: ev(.leftMouseUp, p)); check("mở bảng", Popup.shared.isOpen)
         v.mouseDown(with: ev(.leftMouseDown, p)); v.mouseUp(with: ev(.leftMouseUp, p)); check("bấm lần nữa để đóng", !Popup.shared.isOpen)
-        check("trình đơn ứng dụng", { let i = c.menu(c.slot(id: "a:" + a[3])).items; return i.contains { $0.submenu?.items.contains { $0.title == "Bỏ khỏi Dock" } == true } && !i.contains { $0.title.contains("Dock Studio") } }())
+        check("trình đơn ứng dụng", { let i = c.menu(c.slot(id: "a:" + a[3])).items; return i.contains { $0.submenu?.items.contains { $0.title == "Bỏ khỏi Dock" } == true } && !i.contains { $0.title.contains("Moshi Dock") } }())
         let me = AXUIElementCreateApplication(getpid()), cmd = { (t: String, k: String, sub: Bool, on: Bool) in AppMenu.Cmd(title: t, key: k, enabled: on, marked: false, sub: sub ? me : nil, el: me) }
         check("lọc lệnh hay dùng của app", AppMenu.quick([cmd("New Tab", "T", false, true), cmd("New Window", "N", false, true), cmd("New Note", "", false, false), cmd("", "", false, true), cmd("Open File…", "O", false, true), cmd("Open Recent", "", true, true), cmd("Close Tab", "W", false, true)]).map(\.title) == ["New Tab", "New Window", "Open Recent"])
         let w = s.config.current; HotKeys.onNumber?(1); check("đổi không gian", s.config.current != w); HotKeys.onNext?()
@@ -316,10 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         check("tiến trình phụ quy về đúng trình duyệt", Player.owner("com.google.Chrome.helper", running: ["com.google.Chrome", "com.google.Chrome.helper", "com.google"]) == "com.google.Chrome" && Player.owner("com.anthropic.claudefordesktop.helper", running: ["com.anthropic.claudefordesktop", "com.anthropic.claudefordesktop.helper"]) == nil && Player.owner("com.apple.WebKit.GPU", running: []) == nil)
         let grouped = ThemeGroup.allCases.flatMap(\.ids)
         check("mỗi giao diện nằm đúng một nhóm", grouped.count == ThemeID.allCases.count && Set(grouped) == Set(ThemeID.allCases))
-        let run = { (luck: Int) in (0..<300).map { n in stride(from: 0.0, to: Breath.turn, by: 0.5).compactMap { Breath.at((Double(n) + $0 / Breath.turn) * Breath.turn, luck: luck)?.kind }.first } }, b1 = run(11), b2 = run(12)
-        check("cầu Rồng phun lửa, phun nước ngẫu nhiên", b1.filter { $0 == .fire }.count > 80 && b1.filter { $0 == .water }.count > 80 && b1.contains { $0 == nil } && b1 != b2 && zip(b1, b1.dropFirst()).contains { $0 == .fire && $1 == .fire } && zip(b1, b1.dropFirst()).contains { $0 == .fire && $1 == .water })
-        check("lượt phun nào cũng tắt hẳn trước lượt sau", (0..<300).allSatisfy { Breath.at((Double($0) + 0.9999) * Breath.turn, luck: 11) == nil })
-        check("cảnh cao thì chừa nhiều hơn", Room.gap(.full, Theme.all[.hanoi]!, 1, pets: 48) == 71 && Room.gap(.full, Theme.all[.kinh]!, 1, pets: 0) == 8 && Room.gap(.snug, Theme.all[.hanoi]!, 1, pets: 48) == 8 && abs(Room.gap(.behind, Theme.all[.hanoi]!, 32.0 / 46, pets: 48) - 12) < 0.01 && Room.gap(.behind, Theme.all[.kinh]!, 1, pets: 48) == 8)
+        check("cảnh cao thì chừa nhiều hơn", Room.gap(.full, Theme.all[.hanoi]!, 1, pets: 48) == 71 && Room.gap(.full, Theme.all[.kinh]!, 1, pets: 0) == 8 && Room.gap(.full, Theme.all[.hanoi]!, 1, pets: 0, rise: .bar) == 8 && Room.gap(.snug, Theme.all[.hanoi]!, 1, pets: 48) == 8 && abs(Room.gap(.behind, Theme.all[.hanoi]!, 32.0 / 46, pets: 48) - 12) < 0.01 && Room.gap(.behind, Theme.all[.kinh]!, 1, pets: 48) == 8)
     }
     private func bellTest(_ c: DockController, _ check: (String, Bool) -> Void) {
         func f(_ a: [String: String], _ b: [String: String], _ skip: String = "") -> [String] { Bell.fresh(a, b) { $0 == skip } }
@@ -353,7 +357,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         s.ws.widgets = [.music, .pet]; s.ws.spans = nil; c.rebuild()
         let l = [(17, 2, 2026), (6, 2, 2027), (25, 7, 2025), (31, 12, 2026)].map { Lunar.of(day: $0.0, month: $0.1, year: $0.2) }
         check("âm lịch: Tết 2026, Tết 2027, tháng sáu nhuận, hôm 31/12/2026", l.map { "\($0.day)/\($0.month)\($0.leap ? "n" : "")" } == ["1/1", "1/1", "1/6n", "23/11"])
-        quotaTest(check); paceTest(check); steadyTest(c, check)
+        var hn = Calendar(identifier: .gregorian); hn.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+        let notes = [(2027, 2, 5), (2027, 2, 6), (2027, 2, 8), (2027, 2, 9), (2026, 12, 31)].map { Agenda.lunarNote(hn.date(from: DateComponents(year: $0.0, month: $0.1, day: $0.2, hour: 9))!) }
+        check("âm lịch: giao thừa, ba ngày Tết, ngày thường", notes == ["Giao thừa", "Mùng 1 Tết", "Mùng 3 Tết", nil, nil])
+        quotaTest(check); steadyTest(c, check)
     }
     private func quotaTest(_ check: (String, Bool) -> Void) {
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Saigon")!
@@ -365,16 +372,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let j = try! JSONSerialization.jsonObject(with: Data(#"{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":6,"windowDurationMins":300,"resetsAt":1798875117},"secondary":{"usedPercent":71,"windowDurationMins":10080,"resetsAt":1798975117}}}}"#.utf8)) as! [String: Any], q = Quota.readCodex(j)
         check("hạn mức Codex", q.kind == .ok && q.windows.map(\.name) == ["Phiên 5 giờ", "Tuần này"] && q.tight(now)?.used == 71 && q.tight(Date(timeIntervalSince1970: 1_799_000_000)) == nil)
         check("hạn mức Codex: chưa đăng nhập", Quota.readCodex(["error": ["message": "Not logged in"]]).kind == .signedOut)
-    }
-    private func paceTest(_ check: (String, Bool) -> Void) {
-        var p = Pace(), t = 0.0; for _ in 0..<400 { t += 0.0166; p.tick(0.0166, t, mode: .auto) }; check("máy kịp thì giữ 60 hình", !p.half)
-        for _ in 0..<400 { t += 0.04; p.tick(0.04, t, mode: .auto) }; check("chỉ máy Intel mới tự xuống 30", p.half == Machine.intel)
-        var cu = Config(); check("mặc định: có bản mới thì hỏi", cu.updates == .ask && AskWindow.due("9.0", cu))
-        cu.laterVersion = "9.0"; cu.laterUntil = Date().timeIntervalSince1970 + 60; check("bấm Để sau thì chưa hỏi lại bản đó", !AskWindow.due("9.0", cu) && AskWindow.due("9.1", cu))
-        cu.laterUntil = 0; check("quá ba ngày thì hỏi lại", AskWindow.due("9.0", cu))
-        cu.updates = .auto; check("tự cập nhật thì không hỏi", !AskWindow.due("9.0", cu) && cu.autoUpdate); cu.updates = .off; check("tắt kiểm tra thì không hỏi", !AskWindow.due("9.0", cu) && !cu.autoUpdate)
-        let nl = NoteLine.read([("9.1", "**Mới**\n\n- Một `mã`\n- Hai\n\n## Cài đặt\n\n1. Bỏ"), ("9.0", "Chữ thường\n\nSHA-256: x")]); check("đọc ghi chú phát hành", nl.map(\.kind) == [.version, .head, .item, .item, .version, .text] && nl[1].text == "Mới")
-        p.tick(0.04, t, mode: .full); check("chọn luôn 60 thì không xuống", !p.half); p.tick(0.01, t, mode: .calm); check("chọn 30 thì xuống", p.half)
     }
     /// Dock cũ bị gọi lên bao nhiêu lần thì dock này vẫn đứng yên từng điểm ảnh.
     private func steadyTest(_ c: DockController, _ check: (String, Bool) -> Void) {
@@ -420,7 +417,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func hideTest(_ c: DockController, _ check: @escaping (String, Bool) -> Void) {
         let s = Store.shared, f = c.screen.frame, far = NSPoint(x: f.midX, y: f.midY + 100), edge = NSPoint(x: f.midX, y: c.panel.frame.minY + 1)
         let t = NSWindow(contentRect: NSRect(x: f.midX - 200, y: f.midY, width: 400, height: 200), styleMask: [.titled], backing: .buffered, defer: false); t.isReleasedWhenClosed = false; t.title = "Thử"
-        c.ownOnly = true; var hold = false
+        c.ownOnly = true; var hold = false, look = s.config.theme
         func low(_ y: Double) { t.setFrameOrigin(NSPoint(x: f.midX - 200, y: y)); t.orderFrontRegardless() }
         let steps: [(String, () -> Void, () -> Bool)] = [
             ("Tự ẩn: không có gì thì ẩn", { s.config.hideMode = .auto; c.pointer(far) }, { c.hiddenNow }),
@@ -439,6 +436,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ("Mở bảng thì dock hiện", { Popup.shared.show(.workspaces, c, c.slot(id: "ws")!, key: false) }, { !c.hiddenNow }),
             ("Đóng bảng thì ẩn", { Popup.shared.close(); c.pointer(far) }, { c.hiddenNow }),
             ("Luôn hiện: dock hiện", { s.config.hideMode = .always }, { !c.hiddenNow }),
+            ("Có cửa sổ dưới cảnh thì cảnh hạ xuống", { look = s.config.theme; s.config.theme = .hanoi; low(c.dockRect.maxY + 20); c.checkCover() }, { c.state.under }),
+            ("Cửa sổ đi chỗ khác thì cảnh nhô lại", { low(f.midY); c.checkCover() }, { !c.state.under }),
+            ("Trả giao diện cũ", { s.config.theme = look }, { true }),
             ("Luôn hiện: app toàn màn hình thì ẩn", { c.fakeFull = .space; c.checkCover() }, { c.hiddenNow }),
             ("Toàn màn hình: thú chơi hay Dock cũ lên vẫn ẩn", { c.overview = true; if let a = Pets.shared.actors.first { Pets.shared.stroke(a.id) }; c.sync() }, { c.hiddenNow }),
             ("Toàn màn hình: giữ chuột ở mép dưới thì hiện", { c.overview = false; c.pointer(edge) }, { !c.hiddenNow }),
@@ -468,8 +468,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             ("Né: dời cửa sổ đi thì hiện", { low(f.midY) }, { !c.hiddenNow }),
             ("Né: cửa sổ Cài đặt của app cũng né", { t.orderOut(nil); self.openSettings(.dock); self.settings?.setFrameOrigin(NSPoint(x: f.midX - 380, y: f.minY + 10)) }, { c.hiddenNow }),
             ("Luôn hiện: có cửa sổ đè vẫn hiện", { s.config.hideMode = .always }, { !c.hiddenNow }),
-            ("Hình thú được vẽ lại liên tục", { PetLayer.draws = 0 }, { print("  vẽ \(PetLayer.draws) lần trong 1,3 giây"); return PetLayer.draws > 50 }),
-            ("Hình thú được vẽ lại ở giao diện không có cảnh động", { s.config.theme = .kinh; PetLayer.draws = 0 }, { print("  vẽ \(PetLayer.draws) lần"); return PetLayer.draws > 50 }),
+            ("Hình thú được vẽ lại liên tục", { PetLayer.draws = 0 }, { print("  vẽ \(PetLayer.draws) lần trong 1,3 giây"); return Double(PetLayer.draws) > 1.3 * (Pets.shared.isCalm ? 11 : Double(c.pace)) * 0.7 }),
+            ("Hình thú được vẽ lại ở giao diện không có cảnh động", { s.config.theme = .kinh; PetLayer.draws = 0 }, { print("  vẽ \(PetLayer.draws) lần"); return Double(PetLayer.draws) > 1.3 * (Pets.shared.isCalm ? 11 : Double(c.pace)) * 0.7 }),
         ]
         func run(_ i: Int) {
             if c.panel.frame.minY != f.minY { print("MEP", c.panel.frame.minY, c.screen.visibleFrame.minY) }
@@ -524,7 +524,7 @@ check("cho ăn thì dock chờ, ăn xong thì thôi", !p.busy)
     /// Quay thử đúng vùng dock trong ba giây, không thu tiếng.
     private func recTest() {
         guard let c = docks.first else { return }
-        let e = ProcessInfo.processInfo.environment["BEN_RECTEST"]!; Store.shared.config.recSystemAudio = e.contains("may"); Store.shared.config.recMic = e.contains("mic"); let f = c.screen.frame, d = c.dockRect
+        let e = ProcessInfo.processInfo.environment["DOCK_RECTEST"]!; Store.shared.config.recSystemAudio = e.contains("may"); Store.shared.config.recMic = e.contains("mic"); let f = c.screen.frame, d = c.dockRect
         Capture.shared.recordRegion(c.screen, CGRect(x: d.minX - f.minX, y: f.maxY - d.maxY, width: d.width, height: d.height).integral)
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { print("quay:", Capture.shared.on, Capture.shared.error); fflush(stdout); Capture.shared.stop { print("xong:", Media.recent(Media.shots, 3).map(\.lastPathComponent), Capture.shared.error); fflush(stdout) } }
     }
@@ -542,22 +542,21 @@ check("cho ăn thì dock chờ, ăn xong thì thôi", !p.busy)
     }
     private func debugOpen(_ t: String) {
         guard let c = docks.first else { return }
-        if t == "settings" { openSettings(ProcessInfo.processInfo.environment["BEN_TAB"].flatMap(Tab.init)) } else if let s = c.slot(id: t) { c.click(s, CGPoint(x: s.x + 5, y: 30)) }
+        if t == "welcome" { openWelcome() } else if t == "settings" { openSettings(ProcessInfo.processInfo.environment["DOCK_TAB"].flatMap(Tab.init)); if let query = ProcessInfo.processInfo.environment["DOCK_FIND"] { nav.query = query; Finding.search(query).first.map(nav.go) } } else if let s = c.slot(id: t) { c.click(s, CGPoint(x: s.x + 5, y: 30)) }
     }
 }
 
 extension AppDelegate: NSMenuDelegate {
     func menuNeedsUpdate(_ m: NSMenu) {
         m.removeAllItems(); let s = Store.shared
-        if Capture.shared.on { m.act("Dừng quay màn hình", "stop.circle") { Capture.shared.stop() } }
-        if Voice.shared.on { m.act("Dừng ghi âm", "stop.circle") { Voice.shared.stop() } }
+        if Capture.shared.on { m.act(tr("Dừng quay màn hình", "Stop screen recording"), "stop.circle") { Capture.shared.stop() } }
+        if Voice.shared.on { m.act(tr("Dừng ghi âm", "Stop voice recording"), "stop.circle") { Voice.shared.stop() } }
         if m.items.count > 0 { m.addItem(.separator()) }
         for w in s.config.workspaces { m.act(w.name, w.symbol) { s.config.current = w.id }.state = w.id == s.config.current ? .on : .off }
         m.addItem(.separator())
-        if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? "Hiện thú" : "Ẩn thú", Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
-        if Updater.shared.step == .found || Updater.shared.step == .ready { m.act("Có bản \(Updater.shared.release?.version ?? "")…", "arrow.down.circle") { AskWindow.shared.show(front: true) } }
-        m.act("Cài đặt…", "gearshape") { self.openSettings() }.keyEquivalent = ","
-        m.act("Thoát Dock Studio", "power") { NSApp.terminate(nil) }.keyEquivalent = "q"
+        if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? tr("Hiện thú", "Show pets") : tr("Ẩn thú", "Hide pets"), Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() }; m.addItem(.separator()) }
+        m.act(tr("Cài đặt…", "Settings…"), "gearshape") { self.openSettings() }.keyEquivalent = ","
+        m.act(tr("Thoát Moshi Dock", "Quit Moshi Dock"), "power") { NSApp.terminate(nil) }.keyEquivalent = "q"
     }
 }
 

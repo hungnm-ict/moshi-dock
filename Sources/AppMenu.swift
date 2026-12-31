@@ -24,8 +24,8 @@ enum AppMenu {
     /// Lệnh hay dùng: tạo mới, cửa sổ mới, tab mới và danh sách mở gần đây.
     static func quick(_ items: [Cmd]) -> [Cmd] {
         func low(_ c: Cmd) -> String { c.title.lowercased() }
-        let new = items.filter { c in !c.line && c.enabled && (["N", "T"].contains(c.key.uppercased()) || ["new ", "mới", "tạo ", "cửa sổ mới", "tab mới"].contains { low(c).hasPrefix($0) }) }
-        let recent = items.filter { c in c.sub != nil && ["recent", "gần đây"].contains { low(c).contains($0) } }
+        let new = items.filter { c in !c.line && c.enabled && (["N", "T"].contains(c.key.uppercased()) || ["new ", tr("mới", "new"), tr("tạo ", "create"), tr("cửa sổ mới", "new window"), tr("tab mới", "new tab")].contains { low(c).hasPrefix($0) }) }
+        let recent = items.filter { c in c.sub != nil && ["recent", tr("gần đây", "recent")].contains { low(c).contains($0) } }
         return Array(new.prefix(5)) + recent.prefix(1)
     }
     static func isSettings(_ c: Cmd) -> Bool { c.key == "," && c.sub == nil && c.enabled }
@@ -47,7 +47,7 @@ enum AppMenu {
     static func fill(_ m: NSMenu, _ menu: AXUIElement, _ path: String) {
         for c in items(menu) { add(c, to: m, path) }
         if m.items.last?.isSeparatorItem == true { m.removeItem(at: m.items.count - 1) }
-        if m.items.isEmpty { m.act("Không có mục nào", nil) {}.isEnabled = false }
+        if m.items.isEmpty { m.act(tr("Không có mục nào", "Nothing here"), nil) {}.isEnabled = false }
     }
 }
 

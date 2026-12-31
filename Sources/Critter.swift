@@ -30,6 +30,8 @@ enum SVG {
                 case "L" where n.count - i >= 2: p.addLine(to: pt(n[i], n[i + 1])); i += 2
                 case "Q" where n.count - i >= 4: p.addQuadCurve(to: pt(n[i + 2], n[i + 3]), control: pt(n[i], n[i + 1])); i += 4
                 case "C" where n.count - i >= 6: p.addCurve(to: pt(n[i + 4], n[i + 5]), control1: pt(n[i], n[i + 1]), control2: pt(n[i + 2], n[i + 3])); i += 6
+                case "l" where n.count - i >= 2: let o = p.currentPoint ?? .zero; p.addLine(to: pt(o.x + n[i], o.y + n[i + 1])); i += 2
+                case "q" where n.count - i >= 4: let o = p.currentPoint ?? .zero; p.addQuadCurve(to: pt(o.x + n[i + 2], o.y + n[i + 3]), control: pt(o.x + n[i], o.y + n[i + 1])); i += 4
                 default: n = []; return
                 }
             }
@@ -72,9 +74,9 @@ func joint(_ a: P, _ b: P, _ l1: Double, _ l2: Double, _ side: Double) -> P {
 enum PetKind: String, Codable, CaseIterable, Identifiable {
     case tabby, calico, corgi, phuquoc, fox, rabbit, capy, duck
     var id: String { rawValue }
-    var title: String { switch self { case .tabby: "Mèo mướp"; case .calico: "Mèo tam thể"; case .corgi: "Corgi"; case .phuquoc: "Chó Phú Quốc"; case .fox: "Cáo đỏ"; case .rabbit: "Thỏ nâu"; case .capy: "Capybara"; case .duck: "Vịt cổ xanh" } }
+    var title: String { switch self { case .tabby: tr("Mèo mướp", "Tabby cat"); case .calico: tr("Mèo tam thể", "Calico cat"); case .corgi: "Corgi"; case .phuquoc: tr("Chó Phú Quốc", "Phu Quoc dog"); case .fox: tr("Cáo đỏ", "Red fox"); case .rabbit: tr("Thỏ nâu", "Brown rabbit"); case .capy: "Capybara"; case .duck: tr("Vịt cổ xanh", "Mallard") } }
     var defaultName: String { switch self { case .tabby: "Mướp"; case .calico: "Vện"; case .corgi: "Bánh Mì"; case .phuquoc: "Mực"; case .fox: "Lửa"; case .rabbit: "Cà Rốt"; case .capy: "Bưởi"; case .duck: "Cạc" } }
-    var food: String { switch self { case .tabby, .calico: "cá khô"; case .corgi, .phuquoc: "khúc xương"; case .fox: "quả mọng"; case .rabbit: "cà rốt"; case .capy: "dưa hấu"; case .duck: "hạt thóc" } }
+    var food: String { switch self { case .tabby, .calico: tr("cá khô", "dried fish"); case .corgi, .phuquoc: tr("khúc xương", "bone"); case .fox: tr("quả mọng", "berries"); case .rabbit: tr("cà rốt", "carrot"); case .capy: tr("dưa hấu", "watermelon"); case .duck: tr("hạt thóc", "grain") } }
     var cat: Bool { self == .tabby || self == .calico }
     var dog: Bool { self == .corgi || self == .phuquoc }
 }

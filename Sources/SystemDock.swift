@@ -3,7 +3,7 @@ import AppKit
 /// Ẩn Dock của macOS bằng chế độ tự ẩn với độ trễ rất dài, và trả lại đúng như cũ khi thoát.
 enum SystemDock {
     private static let env = ProcessInfo.processInfo.environment
-    private static let domain = (env["BEN_DOCK_DOMAIN"] ?? "com.apple.dock") as CFString
+    private static let domain = (env["DOCK_SYSTEM_DOMAIN"] ?? "com.apple.dock") as CFString
     private static var backup: URL { Store.dir.appendingPathComponent("dock-goc.plist") }
     static var isHidden: Bool { FileManager.default.fileExists(atPath: backup.path) }
 
@@ -13,12 +13,12 @@ enum SystemDock {
     private static func set(_ k: String, _ v: Any?) { CFPreferencesSetAppValue(k as CFString, v as CFPropertyList?, domain) }
     private static func apply() {
         CFPreferencesAppSynchronize(domain)
-        guard env["BEN_DOCK_DOMAIN"] == nil else { return }
+        guard env["DOCK_SYSTEM_DOMAIN"] == nil else { return }
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/killall"); p.arguments = ["Dock"]
         try? p.run()        // không đợi: lệnh này mà tắc thì cả app đứng theo
     }
 
-    /// Mission Control luôn gọi Dock cũ lên dù đã ẩn. Thu nó còn vài chục điểm để nằm gọn sau Dock Studio.
+    /// Mission Control luôn gọi Dock cũ lên dù đã ẩn. Thu nó còn vài chục điểm để nằm gọn sau Moshi Dock.
     private static let changes: [(String, Any)] = [("autohide", true), ("autohide-delay", 1000.0), ("tilesize", 1), ("magnification", false)]
     private static func saved() -> [String: Any]? {
         (try? Data(contentsOf: backup)).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
@@ -49,7 +49,7 @@ enum SystemDock {
             guard let data = try? PropertyListSerialization.data(fromPropertyList: o, format: .xml, options: 0),
                   (try? data.write(to: backup, options: .atomic)) != nil else { return false }
         }
-        // Mục nào chưa đúng thì đặt lại, kể cả khi bản Dock Studio cũ đã đặt giá trị khác.
+        // Mục nào chưa đúng thì đặt lại, kể cả khi bản Moshi Dock cũ đã đặt giá trị khác.
         let wrong = changes.filter { (get($0.0) as? NSNumber) != ($0.1 as? NSNumber) }
         if !wrong.isEmpty { for (k, v) in wrong { set(k, v) }; apply() }
         startGuard()
@@ -77,7 +77,7 @@ enum SystemDock {
     }
 
     private static var guardian: Process?
-    /// Tiến trình canh: nếu Dock Studio bị tắt đột ngột thì nó trả Dock lại.
+    /// Tiến trình canh: nếu Moshi Dock bị tắt đột ngột thì nó trả Dock lại.
     private static func startGuard() {
         guard guardian?.isRunning != true, let exe = Bundle.main.executableURL else { return }
         let p = Process(); p.executableURL = exe; p.arguments = ["--guard", "\(getpid())"]
@@ -88,7 +88,7 @@ enum SystemDock {
         while kill(pid, 0) == 0 { sleep(1) }
         sleep(2)
         locked {
-            // Dock Studio đã mở lại và nhận việc thì để yên.
+            // Moshi Dock đã mở lại và nhận việc thì để yên.
             let o = (try? String(contentsOf: owner, encoding: .utf8)).flatMap { pid_t($0) } ?? pid
             if o == pid || kill(o, 0) != 0 { restoreNow() }
         }

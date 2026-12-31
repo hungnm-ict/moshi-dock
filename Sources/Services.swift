@@ -23,7 +23,7 @@ import Observation
     @ObservationIgnored private var known: [String: String] = [:]
     @ObservationIgnored private var calmUntil = Date.distantPast
     @ObservationIgnored private var dockPID: pid_t = 0
-    private static let log = ProcessInfo.processInfo.environment["BEN_LOG"] != nil
+    private static let log = ProcessInfo.processInfo.environment["DOCK_LOG"] != nil
 
     init() {
         let c = NSWorkspace.shared.notificationCenter
@@ -43,18 +43,6 @@ import Observation
     func info(_ path: String) -> Info? { running.first { $0.path == path } }
 
     @ObservationIgnored private var pixels: [ObjectIdentifier: NSImage] = [:]
-    /// Thu biểu tượng về lưới 30 ô để hợp với theme pixel.
-    func pixelated(_ src: NSImage) -> NSImage {
-        if let p = pixels[ObjectIdentifier(src)] { return p }
-        let n = 30
-        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: n, pixelsHigh: n, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return src }
-        NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep); NSGraphicsContext.current?.imageInterpolation = .high
-        src.draw(in: NSRect(x: 0, y: 0, width: n, height: n)); NSGraphicsContext.restoreGraphicsState()
-        // Bỏ viền mờ cho mép ô vuông rõ.
-        if let d = rep.bitmapData { for y in 0..<n { for x in 0..<n { let p = d + y * rep.bytesPerRow + x * 4, a = Int(p[3])
-            if a > 127 { for i in 0..<3 { p[i] = UInt8(min(255, Int(p[i]) * 255 / a)) }; p[3] = 255 } else { p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0 } } } }
-        let out = NSImage(size: NSSize(width: n, height: n)); out.addRepresentation(rep); pixels[ObjectIdentifier(src)] = out; return out
-    }
     func icon(_ path: String) -> NSImage {
         if let i = icons[path] { return i }
         let img = Self.bitmap(NSWorkspace.shared.icon(forFile: path)); icons[path] = img
@@ -149,8 +137,8 @@ import Observation
 // MARK: - AppleScript
 
 enum Script {
-    static let queue = DispatchQueue(label: "ben.script")
-    static let log = ProcessInfo.processInfo.environment["BEN_LOG"] != nil
+    static let queue = DispatchQueue(label: "moshidock.script")
+    static let log = ProcessInfo.processInfo.environment["DOCK_LOG"] != nil
     static func run(_ src: String, _ done: ((NSAppleEventDescriptor?) -> Void)? = nil) {
         queue.async {
             var err: NSDictionary?
@@ -177,8 +165,8 @@ enum Script {
         var id: String; var site = ""
         static let spotify = Source(id: "com.spotify.client"), apple = Source(id: "com.apple.Music")
         var kind: Player.Kind { Player.kind(id) ?? .window }
-        var app: String { self == .spotify ? "Spotify" : self == .apple ? "Nhạc" : Player.url(id)?.deletingPathExtension().lastPathComponent ?? "trình phát" }
-        var name: String { site.isEmpty ? app : "\(site), trong \(app)" }
+        var app: String { self == .spotify ? "Spotify" : self == .apple ? tr("Nhạc", "Music") : Player.url(id)?.deletingPathExtension().lastPathComponent ?? tr("trình phát", "the player") }
+        var name: String { site.isEmpty ? app : tr("\(site), trong \(app)", "\(site) in \(app)") }
     }
     struct Line: Identifiable { var id: Int; var t: Double; var text: String }
 
@@ -196,6 +184,7 @@ enum Script {
     var lyricState = ""
     @ObservationIgnored private var artKey = ""
     @ObservationIgnored private var tab = ""
+    @ObservationIgnored private var seen: Set<String> = []
     @ObservationIgnored private var ears = ("", 0)
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var reading = false
@@ -230,6 +219,25 @@ enum Script {
         if t != title || a != artist { lyrics = []; lyricState = ""; position = 0; stamp = Date() }
         title = t; artist = a; album = al
     }
+    func reveal() {
+        guard let s = source, let app = Player.url(s.id) else { return }
+        let isSafari = s.kind == .safari
+        guard isSafari || s.kind == .chromium, allowed, !tab.isEmpty, !tab.contains("\""), !tab.contains("\\") else { Apps.shared.open(app.path); return }
+        Script.run("""
+        tell application id "\(s.id)"
+          repeat with w in windows
+            set us to URL of tabs of w
+            repeat with i from 1 to count us
+              if (item i of us) is "\(tab)" then
+                \(isSafari ? "set current tab of w to tab i of w" : "set active tab index of w to i")
+                set index of w to 1
+                return
+              end if
+            end repeat
+          end repeat
+        end tell
+        """) { _ in Apps.shared.open(app.path) }
+    }
     private func clear() { playing = false; title = ""; artist = ""; album = ""; duration = 0; position = 0; art = nil; artKey = ""; lyrics = []; tab = "" }
 
     // MARK: Trình duyệt và trình phát khác
@@ -245,7 +253,7 @@ enum Script {
             DispatchQueue.main.async { self.asking = false; self.heard(on) }
         }
     }
-    private static let ear = DispatchQueue(label: "ben.ear", qos: .utility)
+    private static let ear = DispatchQueue(label: "moshidock.ear", qos: .utility)
     @ObservationIgnored private var asking = false
     private func heard(_ on: Set<String>) {
         turn += 1
@@ -266,7 +274,7 @@ enum Script {
                 let w = Player.windowTitle(pid)
                 DispatchQueue.main.async { self.reading = false; let s = Source(id: id)
                     if Player.gecko.contains(id) { if let p = w.flatMap(Player.gecko) { self.show(p, s, on, "") } }
-                    else { self.show(.init(site: "", title: w.flatMap { $0 == s.app ? nil : $0 } ?? "Đang phát"), s, on, "") } }
+                    else { self.show(.init(site: "", title: w.flatMap { $0 == s.app ? nil : $0 } ?? tr("Đang phát", "Playing")), s, on, "") } }
             }
             return
         }
@@ -276,7 +284,7 @@ enum Script {
             guard st == 0 else {
                 self.reading = false
                 // Chưa hỏi quyền thì chỉ báo là có tiếng, để người dùng bấm cho phép trong bảng.
-                if st == -1744, on, !self.playing || self.source?.id == id { self.show(.init(site: "", title: "Đang phát"), Source(id: id), on, ""); self.allowed = false }
+                if st == -1744, on, !self.playing || self.source?.id == id { self.show(.init(site: "", title: tr("Đang phát", "Playing")), Source(id: id), on, ""); self.allowed = false }
                 return
             }
             let src = kind == .vlc ? """
@@ -285,14 +293,24 @@ enum Script {
                 tell application id "\(id)" to tell document 1 to return (playing as text) & linefeed & name & linefeed & (current time) & linefeed & duration
                 """ : Player.tabScript(id, safari: kind == .safari)
             Script.run(src) { d in
-                self.reading = false; let out = d?.stringValue ?? ""
+                let out = d?.stringValue ?? ""
                 if Script.log { print("DOC", id, "có trả lời:", d != nil, "số tab nhạc:", out.split(separator: "\n").count, Player.pick(out, last: "")?.page.site ?? "không chọn được"); fflush(stdout) }
                 if kind == .vlc || kind == .quicktime {
+                    self.reading = false
                     let p = out.components(separatedBy: "\n"); guard p.count >= 4 else { if !on, self.source?.id == id { self.clear() }; return }
                     func num(_ x: String) -> Double { max(0, Double(x.replacingOccurrences(of: ",", with: ".")) ?? 0) }
                     self.show(.init(site: "", title: p[1]), Source(id: id), p[0] == "true", ""); self.position = num(p[2]); self.duration = num(p[3]); self.stamp = Date()
-                } else if let t = Player.pick(out, last: self.tab) { self.show(t.page, Source(id: id, site: t.page.site), on, t.url) }
-                else if self.source?.id == id { self.clear(); for s in [Source.spotify, .apple] where self.isRunning(s) { self.refresh(s) } }
+                    return
+                }
+                Self.ear.async {
+                    let loud = kind == .chromium && on && Player.urls(out).count > 1 ? Player.loudTabs(app.processIdentifier) : []
+                    DispatchQueue.main.async {
+                        self.reading = false
+                        if let t = Player.pick(out, last: self.tab, seen: self.seen, loud: loud) { self.show(t.page, Source(id: id, site: t.page.site), on, t.url) }
+                        else if self.source?.id == id { self.clear(); for s in [Source.spotify, .apple] where self.isRunning(s) { self.refresh(s) } }
+                        self.seen = Player.urls(out)
+                    }
+                }
             }
         }
     }
@@ -304,7 +322,7 @@ enum Script {
         }
         allowed = true; if playing != on { playing = on }
     }
-    /// Thử giao diện mà không cần mở trình duyệt: BEN_MEDIA="true⇥địa chỉ⇥tên tab".
+    /// Thử giao diện mà không cần mở trình duyệt: DOCK_MEDIA="true⇥địa chỉ⇥tên tab".
     func demo(_ rows: String) { if let t = Player.pick(rows, last: "") { show(t.page, Source(id: "com.google.Chrome", site: t.page.site), true, t.url) } }
     @ObservationIgnored private var raw = ""
     /// Hỏi đúng trang đang phát về tên bài, tên kênh và ảnh bìa.
@@ -396,8 +414,8 @@ enum Script {
     func seek(_ t: Double) { position = t; stamp = Date(); command("set player position to \(Int(t))") }
 
     func loadLyrics() {
-        guard hasTrack, lyrics.isEmpty, lyricState != "Đang tìm lời…" else { return }
-        lyricState = "Đang tìm lời…"
+        guard hasTrack, lyrics.isEmpty, lyricState != tr("Đang tìm lời…", "Looking for lyrics…") else { return }
+        lyricState = tr("Đang tìm lời…", "Looking for lyrics…")
         let key = title + artist
         var c = URLComponents(string: "https://lrclib.net/api/get")!
         c.queryItems = [.init(name: "track_name", value: title), .init(name: "artist_name", value: artist), .init(name: "album_name", value: album)]
@@ -417,7 +435,7 @@ enum Script {
             DispatchQueue.main.async {
                 guard self.title + self.artist == key else { return }
                 self.lyrics = out
-                self.lyricState = err != nil ? "Không kết nối được tới kho lời bài hát." : out.isEmpty ? "Chưa có lời đồng bộ cho bài này." : ""
+                self.lyricState = err != nil ? tr("Không kết nối được tới kho lời bài hát.", "Could not reach the lyrics service.") : out.isEmpty ? tr("Chưa có lời đồng bộ cho bài này.", "No synced lyrics for this song.") : ""
             }
         }.resume()
     }
@@ -441,7 +459,7 @@ enum Script {
     func ask() {
         if status == .notDetermined {
             let done: (Bool, Error?) -> Void = { _, _ in DispatchQueue.main.async { self.status = EKEventStore.authorizationStatus(for: .event); self.reload() } }
-            if #available(macOS 14, *) { store.requestFullAccessToEvents(completion: done) } else { store.requestAccess(to: .event, completion: done) }
+            store.requestFullAccessToEvents(completion: done)
         } else { openPrivacy("Calendars") }
     }
     func reload() {
@@ -449,7 +467,7 @@ enum Script {
         let now = Date(), end = Calendar.current.date(byAdding: .day, value: 14, to: now)!
         items = store.events(matching: store.predicateForEvents(withStart: now, end: end, calendars: nil))
             .filter { $0.endDate > now }.sorted { $0.startDate < $1.startDate }.prefix(30)
-            .map { Item(id: ($0.eventIdentifier ?? "") + "\($0.startDate.timeIntervalSince1970)", title: $0.title ?? "Không tên", start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay, color: Color(nsColor: $0.calendar.color)) }
+            .map { Item(id: ($0.eventIdentifier ?? "") + "\($0.startDate.timeIntervalSince1970)", title: $0.title ?? tr("Không tên", "Untitled"), start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay, color: Color(nsColor: $0.calendar.color)) }
     }
     var next: Item? { let n = Date(); return items.first { !$0.allDay && $0.end > n } ?? items.first { $0.end > n } }
 
@@ -458,6 +476,24 @@ enum Script {
         let c = solar.dateComponents([.day, .month, .year], from: d)
         return Lunar.of(day: c.day!, month: c.month!, year: c.year!)
     }
+    static func lunarNote(_ d: Date) -> String? {
+        let l = lunarDay(d)
+        guard !l.leap else { return l.day == 1 ? tr("Mùng 1", "First of the month") : l.day == 15 ? tr("Rằm", "Full moon") : nil }
+        switch (l.day, l.month) {
+        case (1...3, 1): return tr("Mùng \(l.day) Tết", "Tết, day \(l.day)")
+        case (15, 1): return tr("Rằm tháng Giêng", "First full moon")
+        case (10, 3): return tr("Giỗ Tổ", "Hùng Kings Day")
+        case (5, 5): return tr("Tết Đoan Ngọ", "Đoan Ngọ")
+        case (15, 7): return tr("Lễ Vu Lan", "Vu Lan")
+        case (15, 8): return tr("Trung thu", "Mid-Autumn")
+        case (23, 12): return tr("Ông Công Ông Táo", "Kitchen Gods Day")
+        case (1, _): return tr("Mùng 1", "First of the month")
+        case (15, _): return tr("Rằm", "Full moon")
+        default: return isEve(d) ? tr("Giao thừa", "Tết Eve") : nil
+        }
+    }
+    private static func isEve(_ d: Date) -> Bool { let l = lunarDay(d.addingTimeInterval(86400)); return l.day == 1 && l.month == 1 && !l.leap }
+    static func lunarShort(_ d: Date) -> String { let l = lunarDay(d); return tr("âm \(l.day)/\(l.month)", "lunar \(l.day)/\(l.month)") }
 }
 
 func openPrivacy(_ pane: String) {
@@ -510,7 +546,7 @@ func openPrivacy(_ pane: String) {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
         days = (0..<min(dt.count, hi.count, lo.count, dc.count, r.count)).map { i in
             let wd = f.date(from: dt[i]).map { Calendar.current.component(.weekday, from: $0) } ?? 1
-            return Day(id: i, label: i == 0 ? "Hôm nay" : VN.weekday(wd), lo: lo[i], hi: hi[i], code: Int(dc[i]), rain: Int(r[i]))
+            return Day(id: i, label: i == 0 ? tr("Hôm nay", "Today") : VN.weekday(wd), lo: lo[i], hi: hi[i], code: Int(dc[i]), rain: Int(r[i]))
         }
     }
     static func symbol(_ c: Int, _ night: Bool) -> String {
@@ -523,8 +559,8 @@ func openPrivacy(_ pane: String) {
     }
     static func text(_ c: Int) -> String {
         switch c {
-        case 0: "Trời quang"; case 1, 2: "Ít mây"; case 3: "Nhiều mây"; case 45, 48: "Sương mù"; case 51...57: "Mưa phùn"
-        case 61...67, 80...82: "Có mưa"; case 71...77, 85, 86: "Có tuyết"; case 95...99: "Mưa dông"; default: "Có mây" }
+        case 0: tr("Trời quang", "Clear"); case 1, 2: tr("Ít mây", "Partly cloudy"); case 3: tr("Nhiều mây", "Cloudy"); case 45, 48: tr("Sương mù", "Fog"); case 51...57: tr("Mưa phùn", "Drizzle")
+        case 61...67, 80...82: tr("Có mưa", "Rain"); case 71...77, 85, 86: tr("Có tuyết", "Snow"); case 95...99: tr("Mưa dông", "Thunderstorm"); default: tr("Có mây", "Clouds") }
     }
     static func search(_ q: String, _ done: @escaping ([City]) -> Void) {
         var c = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
@@ -541,16 +577,17 @@ func openPrivacy(_ pane: String) {
 }
 
 enum VN {
-    static func weekday(_ w: Int) -> String { w == 1 ? "CN" : "T\(w)" }
-    static func weekdayLong(_ w: Int) -> String { ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"][w - 1] }
+    static func weekday(_ w: Int) -> String { tr(w == 1 ? "CN" : "T\(w)", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][w - 1]) }
+    static func monthLong(_ m: Int) -> String { ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1] }
+    static func weekdayLong(_ w: Int) -> String { [tr("Chủ nhật", "Sunday"), tr("Thứ hai", "Monday"), tr("Thứ ba", "Tuesday"), tr("Thứ tư", "Wednesday"), tr("Thứ năm", "Thursday"), tr("Thứ sáu", "Friday"), tr("Thứ bảy", "Saturday")][w - 1] }
     static func time(_ d: Date) -> String { let c = Calendar.current.dateComponents([.hour, .minute], from: d); return String(format: "%d:%02d", c.hour!, c.minute!) }
     static func when(_ i: Agenda.Item) -> String {
         let cal = Calendar.current, now = Date()
-        let day = i.start <= now || cal.isDateInToday(i.start) ? "" : cal.isDateInTomorrow(i.start) ? "Mai" : "\(weekday(cal.component(.weekday, from: i.start))) \(cal.component(.day, from: i.start))/\(cal.component(.month, from: i.start))"
-        if i.allDay { return day.isEmpty ? "Cả ngày" : day + ", cả ngày" }
-        if i.start <= now { return "Đang diễn ra, tới \(time(i.end))" }
+        let day = i.start <= now || cal.isDateInToday(i.start) ? "" : cal.isDateInTomorrow(i.start) ? tr("Mai", "Tomorrow") : "\(weekday(cal.component(.weekday, from: i.start))) \(cal.component(.day, from: i.start))/\(cal.component(.month, from: i.start))"
+        if i.allDay { return day.isEmpty ? tr("Cả ngày", "All day") : day + tr(", cả ngày", ", all day") }
+        if i.start <= now { return tr("Đang diễn ra, tới \(time(i.end))", "Now, until \(time(i.end))") }
         let m = Int(i.start.timeIntervalSince(now) / 60)
-        if m < 60 { return "\(time(i.start)), còn \(max(1, m)) phút" }
+        if m < 60 { return tr("\(time(i.start)), còn \(max(1, m)) phút", "\(time(i.start)), in \(max(1, m)) min") }
         return day.isEmpty ? time(i.start) : "\(day), \(time(i.start))"
     }
     static func clock(_ s: Double) -> String { let t = max(0, Int(s)); return String(format: "%d:%02d", t / 60, t % 60) }
@@ -628,7 +665,7 @@ enum VN {
     struct Clip: Identifiable, Equatable { var id = UUID(); var text: String; var date = Date() }
     var clips: [Clip] = []
     /// Từ macOS 15.4 người dùng chặn được app đọc bảng nhớ tạm.
-    static var denied: Bool { if #available(macOS 15.4, *) { NSPasteboard.general.accessBehavior == .alwaysDeny } else { false } }
+    static var denied: Bool { NSPasteboard.general.accessBehavior == .alwaysDeny }
     @ObservationIgnored private var count = NSPasteboard.general.changeCount
     func tick() {
         let p = NSPasteboard.general
@@ -689,8 +726,8 @@ enum VN {
     }
     func put(_ urls: [URL]) { NSWorkspace.shared.recycle(urls) { done, err in DispatchQueue.main.async { if !done.isEmpty { self.full = true }; if err != nil { NSSound.beep() } } } }
     func emptyAll() {
-        let a = NSAlert(); a.messageText = "Xoá vĩnh viễn mọi thứ trong Thùng rác?"; a.informativeText = "Việc này không hoàn tác được."; a.alertStyle = .warning
-        a.addButton(withTitle: "Dọn Thùng rác").hasDestructiveAction = true; a.addButton(withTitle: "Huỷ")
+        let a = NSAlert(); a.messageText = tr("Xoá vĩnh viễn mọi thứ trong Thùng rác?", "Permanently erase everything in the Trash?"); a.informativeText = tr("Việc này không hoàn tác được.", "This cannot be undone."); a.alertStyle = .warning
+        a.addButton(withTitle: tr("Dọn Thùng rác", "Empty Trash")).hasDestructiveAction = true; a.addButton(withTitle: tr("Huỷ", "Cancel"))
         front()
         guard a.runModal() == .alertFirstButtonReturn else { return }
         Script.permission("com.apple.finder", ask: true) { s in

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Hạn mức Claude và Codex. Dock Studio không đọc mã đăng nhập: nó hỏi chính công cụ dòng lệnh đã cài trên máy, công cụ đó tự dùng đăng nhập của mình.
+// Hạn mức Claude và Codex. Moshi Dock không đọc mã đăng nhập: nó hỏi chính công cụ dòng lệnh đã cài trên máy, công cụ đó tự dùng đăng nhập của mình.
 
 struct QuotaWindow: Identifiable, Equatable {
     var name: String, used: Double, resets: Date?, raw = ""      // used: 0...100; raw: giờ làm mới không đọc được thì giữ nguyên chữ
@@ -17,6 +17,7 @@ enum QuotaService: String, CaseIterable, Identifiable {
     var color: Color { Color(hex: self == .claude ? 0xF0906A : 0x4FC3B0) }
     /// Màu thanh: đậm hơn trên nền sáng, đỏ khi sắp cạn. Giao diện kính theo sáng tối của máy.
     func bar(_ v: Double, _ t: Theme) -> Color {
+        if t.id == .tet { return Color(hex: v >= 90 ? 0xFFFFFF : self == .claude ? 0xFFD27A : 0xA9E6D4) }
         let light = t.scheme.map { $0 == .light } ?? (NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua)
         return v >= 90 ? Color(hex: light ? 0xD0342A : 0xFF5A4D) : light ? Color(hex: self == .claude ? 0xC85A30 : 0x16806F) : color
     }
@@ -44,7 +45,7 @@ struct QuotaState: Equatable {
     var state: [QuotaService: QuotaState] = [:]
     var busy = false
     @ObservationIgnored private var last = Date.distantPast
-    @ObservationIgnored private let demo = ProcessInfo.processInfo.environment["BEN_QUOTA"]
+    @ObservationIgnored private let demo = ProcessInfo.processInfo.environment["DOCK_QUOTA"]
     subscript(_ s: QuotaService) -> QuotaState { state[s] ?? QuotaState() }
 
     /// Gọi mỗi nửa phút khi thẻ đang ở trên dock. Hỏi mười phút một lần, hoặc ngay khi vừa tới giờ làm mới.
@@ -70,8 +71,8 @@ struct QuotaState: Equatable {
     }
     func sample() {
         let n = Date()
-        state = [.claude: .init(kind: .ok, windows: [.init(name: "Phiên 5 giờ", used: 42, resets: n + 7900), .init(name: "Tuần này", used: 18, resets: n + 320_000)], at: n),
-                 .codex: .init(kind: .ok, windows: [.init(name: "Phiên 5 giờ", used: 67, resets: n + 3900), .init(name: "Tuần này", used: 31, resets: n + 210_000)], at: n)]
+        state = [.claude: .init(kind: .ok, windows: [.init(name: tr("Phiên 5 giờ", "5-hour session"), used: 42, resets: n + 7900), .init(name: tr("Tuần này", "This week"), used: 18, resets: n + 320_000)], at: n),
+                 .codex: .init(kind: .ok, windows: [.init(name: tr("Phiên 5 giờ", "5-hour session"), used: 67, resets: n + 3900), .init(name: tr("Tuần này", "This week"), used: 31, resets: n + 210_000)], at: n)]
     }
 
     // MARK: Hỏi công cụ
@@ -108,10 +109,10 @@ struct QuotaState: Equatable {
             guard let r = l.range(of: #"([0-9]+(\.[0-9]+)?)% used"#, options: .regularExpression), let v = Double(l[r].dropLast(6)) else { continue }
             var head = String(l[..<r.lowerBound]); if !head.contains("Current"), n > 0 { head = lines[n - 1] }       // có bản in tên và số ở hai dòng
             let name: String
-            if head.contains("Current session") { name = "Phiên 5 giờ" }
+            if head.contains("Current session") { name = tr("Phiên 5 giờ", "5-hour session") }
             else if head.contains("Current week") {
                 let q = head.range(of: #"\(([^)]*)\)"#, options: .regularExpression).map { String(head[$0].dropFirst().dropLast()) } ?? "all models"
-                name = q == "all models" ? "Tuần này" : "Tuần này, " + q.replacingOccurrences(of: " only", with: "")
+                name = q == "all models" ? tr("Tuần này", "This week") : tr("Tuần này, ", "This week,") + q.replacingOccurrences(of: " only", with: "")
             } else { continue }
             var tail = String(l[r.upperBound...]); if !tail.contains("eset"), n + 1 < lines.count, lines[n + 1].contains("eset") { tail = lines[n + 1] }
             let raw = tail.range(of: #"[Rr]esets?\s+(at\s+)?"#, options: .regularExpression).map { String(tail[$0.upperBound...]).trimmingCharacters(in: .whitespaces) } ?? ""
@@ -138,7 +139,7 @@ struct QuotaState: Equatable {
         defer { try? r.i.close(); DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) { if r.p.isRunning { r.p.terminate() } } }
         func send(_ o: [String: Any]) { if let d = try? JSONSerialization.data(withJSONObject: o) { try? r.i.write(contentsOf: d + Data([10])) } }
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"
-        send(["id": 1, "method": "initialize", "params": ["clientInfo": ["name": "dock_studio", "title": "Dock Studio", "version": v]]])
+        send(["id": 1, "method": "initialize", "params": ["clientInfo": ["name": "moshi_dock", "title": "Moshi Dock", "version": v]]])
         var buf = Data()
         while true {
             let d = r.o.availableData; if d.isEmpty { return .init(kind: .failed, at: Date()) }; buf += d
@@ -160,8 +161,8 @@ struct QuotaState: Equatable {
         return .init(kind: w.isEmpty ? .empty : .ok, windows: w, at: Date())
     }
     static func span(_ m: Int?) -> String {
-        guard let m, m > 0 else { return "Hạn mức" }
-        return m == 10080 ? "Tuần này" : m < 1440 ? "Phiên \(max(1, m / 60)) giờ"  : "Trong \(m / 1440) ngày"
+        guard let m, m > 0 else { return tr("Hạn mức", "Limit") }
+        return m == 10080 ? tr("Tuần này", "This week") : m < 1440 ? tr("Phiên \(max(1, m / 60)) giờ", "\(max(1, m / 60))-hour session")  : tr("Trong \(m / 1440) ngày", "Over \(m / 1440) days")
     }
 
     /// Mở Terminal với lệnh đăng nhập của chính công cụ đó. Người dùng tự đăng nhập trong đấy.
@@ -173,7 +174,7 @@ struct QuotaState: Equatable {
     }
     static func left(_ d: Date?, _ now: Date = Date()) -> String {
         guard let d else { return "" }; let m = Int((d.timeIntervalSince(now) / 60).rounded(.up))
-        return m <= 0 ? "đang làm mới" : m < 60 ? "\(m) phút" : m < 48 * 60 ? "\(m / 60) giờ" + (m < 600 && m % 60 > 0 ? " \(m % 60) phút" : "") : "\(m / 1440) ngày"
+        return m <= 0 ? tr("đang làm mới", "resetting") : m < 60 ? tr("\(m) phút", "\(m) min") : m < 48 * 60 ? tr("\(m / 60) giờ", "\(m / 60) h") + (m < 600 && m % 60 > 0 ? tr(" \(m % 60) phút", " \(m % 60) min") : "") : tr("\(m / 1440) ngày", "\(m / 1440) d")
     }
 }
 
@@ -205,7 +206,7 @@ extension WidgetTile {
             case 3:
                 VStack(spacing: 7 * k) { ForEach(all, id: \.0) { s, w in
                     HStack(spacing: 7 * k) {
-                        Text(s.title).font(f(11.5, .semibold)).frame(width: 42 * k, alignment: .leading)
+                        Text(s.title).font(f(11.5, .semibold)).fixedSize().frame(width: 46 * k, alignment: .leading)
                         line(w?.used ?? 0, tone(s, w?.used ?? 0))
                         Text(w == nil ? "--" : percent(w) + "%").font(f(11.5, .semibold)).monospacedDigit().frame(width: 34 * k, alignment: .trailing)
                     }
@@ -215,13 +216,13 @@ extension WidgetTile {
                     VStack(alignment: .leading, spacing: 4 * k) {
                         HStack { Text(s.title); Spacer(minLength: 0); Text(w == nil ? "--" : percent(w) + "%").monospacedDigit() }.font(f(12, .semibold))
                         line(w?.used ?? 0, tone(s, w?.used ?? 0))
-                        Text(w.map { $0.resets == nil ? $0.name : "Còn " + Quota.left($0.resets, t.date) } ?? note(q[s].kind)).font(f(10)).foregroundStyle(look.sub).minimumScaleFactor(0.8)
+                        Text(w.map { $0.resets == nil ? $0.name : tr("Còn ", "Left:") + Quota.left($0.resets, t.date) } ?? note(q[s].kind)).font(f(10)).foregroundStyle(look.sub).minimumScaleFactor(0.8)
                     }.frame(maxWidth: .infinity)
                 } }.padding(.horizontal, 11 * k)
             }
         }
     }
-    private func note(_ s: QuotaState.Kind) -> String { switch s { case .waiting: "Đang hỏi"; case .missing: "Chưa cài"; case .signedOut: "Chưa đăng nhập"; case .empty, .ok: "Chưa có số"; case .failed: "Không hỏi được" } }
+    private func note(_ s: QuotaState.Kind) -> String { switch s { case .waiting: tr("Đang hỏi", "Asking"); case .missing: tr("Chưa cài", "Not installed"); case .signedOut: tr("Chưa đăng nhập", "Not signed in"); case .empty, .ok: tr("Chưa có số", "No figures"); case .failed: tr("Không hỏi được", "Could not ask") } }
 }
 
 // MARK: - Bảng
@@ -233,14 +234,14 @@ struct QuotaPanel: Seen {
             ForEach(QuotaService.allCases) { s in
                 let x = q[s]
                 VStack(alignment: .leading, spacing: 11) {
-                    HStack { Text(s.title).font(.system(size: 15, weight: .semibold)); Spacer(); Button("Xem trên web") { NSWorkspace.shared.open(s.page); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
+                    HStack { Text(s.title).font(.system(size: 15, weight: .semibold)); Spacer(); Button(tr("Xem trên web", "View on the web")) { NSWorkspace.shared.open(s.page); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
                     if x.windows.isEmpty { empty(s, x.kind) } else { ForEach(x.windows) { row($0, s) } }
                 }
                 if s != QuotaService.allCases.last { Divider() }
             }
             HStack {
-                Text(q.busy ? "Đang hỏi…" : q.state.values.map(\.at).max().map { "Cập nhật lúc \(VN.time($0))" } ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.dim)
-                Spacer(); Button { q.refresh() } label: { Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold)) }.buttonStyle(Ghost(pad: 5)).disabled(q.busy).help("Hỏi lại").accessibilityLabel("Hỏi lại")
+                Text(q.busy ? tr("Đang hỏi…", "Asking…") : q.state.values.map(\.at).max().map { tr("Cập nhật lúc \(VN.time($0))", "Updated at \(VN.time($0))") } ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.dim)
+                Spacer(); Button { q.refresh() } label: { Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold)) }.buttonStyle(Ghost(pad: 5)).disabled(q.busy).help(tr("Hỏi lại", "Refresh")).accessibilityLabel(tr("Hỏi lại", "Refresh"))
             }
         }.frame(width: 290).onAppear { q.opened() }
     }
@@ -248,21 +249,21 @@ struct QuotaPanel: Seen {
         TimelineView(.everyMinute) { t in
             let old = w.stale(t.date), v = old ? 0 : w.used
             VStack(spacing: 5) {
-                HStack { Text(w.name).font(.system(size: 13, weight: .medium)); Spacer(); Text(old ? "Vừa làm mới" : "Đã dùng \(Int(v.rounded()))%").font(.system(size: 12.5)).monospacedDigit() }
+                HStack { Text(w.name).font(.system(size: 13, weight: .medium)); Spacer(); Text(old ? tr("Vừa làm mới", "Just reset") : tr("Đã dùng \(Int(v.rounded()))%", "\(Int(v.rounded()))% used")).font(.system(size: 12.5)).monospacedDigit() }
                 GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(.primary.opacity(0.14)); if v > 0 { Capsule().fill(s.bar(v, Store.shared.theme)).frame(width: max(6, g.size.width * v / 100)) } } }.frame(height: 6)
-                if !old { Text(w.resets.map { "Làm mới \(day($0, t.date)), còn \(Quota.left($0, t.date))" } ?? (w.raw.isEmpty ? "" : "Làm mới: \(w.raw)")).font(.system(size: 11.5)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity, alignment: .leading) }
+                if !old { Text(w.resets.map { tr("Làm mới \(day($0, t.date)), còn \(Quota.left($0, t.date))", "Resets \(day($0, t.date)), in \(Quota.left($0, t.date))") } ?? (w.raw.isEmpty ? "" : tr("Làm mới: \(w.raw)", "Resets: \(w.raw)"))).font(.system(size: 11.5)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity, alignment: .leading) }
             }
         }
     }
-    private func day(_ d: Date, _ now: Date) -> String { let c = Calendar.current, x = c.dateComponents([.day, .month], from: d); return c.isDate(d, inSameDayAs: now) ? "lúc \(VN.time(d))" : "\(VN.time(d)) ngày \(x.day!)/\(x.month!)" }
+    private func day(_ d: Date, _ now: Date) -> String { let c = Calendar.current, x = c.dateComponents([.day, .month], from: d); return c.isDate(d, inSameDayAs: now) ? tr("lúc \(VN.time(d))", "at \(VN.time(d))") : tr("\(VN.time(d)) ngày \(x.day!)/\(x.month!)", "\(VN.time(d)) on \(x.day!)/\(x.month!)") }
     @ViewBuilder private func empty(_ s: QuotaService, _ k: QuotaState.Kind) -> some View {
         let t = switch k {
-        case .waiting: "Đang hỏi \(s.tool)…"
-        case .missing: s == .claude ? "Máy này chưa cài Claude Code. Số hạn mức lấy qua công cụ đó." : "Máy này chưa có Codex hoặc app ChatGPT. Số hạn mức lấy qua công cụ đó."
-        case .signedOut: s == .claude ? "Claude Code trên máy này chưa đăng nhập. App Claude dùng đăng nhập riêng, nên cần đăng nhập thêm một lần trong Terminal." : "Codex trên máy này chưa đăng nhập."
-        case .empty, .ok: "Tài khoản này không có hạn mức theo phiên hoặc theo tuần để hiện."
-        case .failed: "Chưa hỏi được \(s.tool). Dock Studio sẽ thử lại sau." }
+        case .waiting: tr("Đang hỏi \(s.tool)…", "Asking \(s.tool)…")
+        case .missing: s == .claude ? tr("Máy này chưa cài Claude Code. Số hạn mức lấy qua công cụ đó.", "Claude Code is not installed on this Mac. The figures come from that tool.") : tr("Máy này chưa có Codex hoặc app ChatGPT. Số hạn mức lấy qua công cụ đó.", "Codex or the ChatGPT app is not on this Mac. The figures come from that tool.")
+        case .signedOut: s == .claude ? tr("Claude Code trên máy này chưa đăng nhập. App Claude dùng đăng nhập riêng, nên cần đăng nhập thêm một lần trong Terminal.", "Claude Code on this Mac is not signed in. The Claude app has its own sign-in, so sign in once more in Terminal.") : tr("Codex trên máy này chưa đăng nhập.", "Codex on this Mac is not signed in.")
+        case .empty, .ok: tr("Tài khoản này không có hạn mức theo phiên hoặc theo tuần để hiện.", "This account has no session or weekly limit to show.")
+        case .failed: tr("Chưa hỏi được \(s.tool). Moshi Dock sẽ thử lại sau.", "Could not ask \(s.tool). Moshi Dock will try again later.") }
         Text(t).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-        if k == .signedOut { Button("Đăng nhập trong Terminal") { Quota.signIn(s); Popup.shared.close() } }
+        if k == .signedOut { Button(tr("Đăng nhập trong Terminal", "Sign in in Terminal")) { Quota.signIn(s); Popup.shared.close() } }
     }
 }

@@ -32,25 +32,23 @@ struct Ink {
 }
 
 enum Art {
-    private static var cache: [String: Image] = [:]
+    private static var cache: [String: CGImage] = [:]
     static func purge() { cache = [:] }
-    /// `frame` là khung hình tính theo đơn vị thiết kế, gốc (0, 0) đặt tại (x, y). `pixel` là cỡ một ô vuông khi muốn ra tranh điểm ảnh.
-    static func put(_ g: GraphicsContext, _ key: String, _ frame: CGRect, _ x: Double, _ y: Double, _ z: Double, flip: Bool = false, pixel: Double? = nil, alpha: Double = 1, rot: Double = 0, _ paint: (Ink) -> Void) {
-        let id = "\(key)|\(Int(z * 200))|\(Int((pixel ?? 0) * 100))"
-        let img = cache[id] ?? { let i = render(frame, z * 2, pixel, paint); cache[id] = i; return i }()
+    static func put(_ g: GraphicsContext, _ key: String, _ frame: CGRect, _ x: Double, _ y: Double, _ z: Double, flip: Bool = false, alpha: Double = 1, rot: Double = 0, _ paint: (Ink) -> Void) {
+        let img = Image(decorative: sprite(key, frame, z, paint), scale: 1)
         g.scoped { l in l.opacity = alpha; l.translateBy(x: x, y: y); if rot != 0 { l.rotate(by: .radians(rot)) }; l.scaleBy(x: flip ? -z : z, y: z); l.draw(img, in: frame) }
     }
-    private static func bitmap(_ w: Int, _ h: Int) -> CGContext { CGContext(data: nil, width: max(1, w), height: max(1, h), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)! }
-    private static func render(_ f: CGRect, _ scale: Double, _ pixel: Double?, _ paint: (Ink) -> Void) -> Image {
-        let q = pixel.map { 1 / $0 } ?? scale, W = Int((f.width * q).rounded(.up)), H = Int((f.height * q).rounded(.up)), c = bitmap(W, H)
+    static func sprite(_ key: String, _ frame: CGRect, _ z: Double, _ paint: (Ink) -> Void) -> CGImage {
+        let id = "\(key)|\(Int(z * 200))"
+        if let i = cache[id] { return i }
+        let i = render(frame, z * 2, paint); cache[id] = i; return i
+    }
+    static func once(_ f: CGRect, _ scale: Double, _ paint: (Ink) -> Void) -> CGImage { render(f, scale, paint) }
+    private static func render(_ f: CGRect, _ scale: Double, _ paint: (Ink) -> Void) -> CGImage {
+        let W = max(1, Int((f.width * scale).rounded(.up))), H = max(1, Int((f.height * scale).rounded(.up)))
+        let c = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         c.translateBy(x: 0, y: Double(H)); c.scaleBy(x: Double(W) / f.width, y: -Double(H) / f.height); c.translateBy(x: -f.minX, y: -f.minY)
-        paint(Ink(c: c))
-        guard pixel != nil else { return Image(decorative: c.makeImage()!, scale: 1) }
-        // Tranh điểm ảnh: mỗi ô hoặc đặc hoặc trong, màu gom về ít bậc.
-        let d = c.data!.assumingMemoryBound(to: UInt8.self), row = c.bytesPerRow
-        for y in 0..<H { for x in 0..<W { let p = d + y * row + x * 4, a = Double(p[3]); if a < 110 { p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0 } else { for i in 0..<3 { p[i] = UInt8(min(255, (Double(p[i]) / a * 255 / 15).rounded() * 15)) }; p[3] = 255 } } }
-        let m = max(1, Int((scale * pixel!).rounded(.up))), b = bitmap(W * m, H * m); b.interpolationQuality = .none; b.draw(c.makeImage()!, in: CGRect(x: 0, y: 0, width: W * m, height: H * m))
-        return Image(decorative: b.makeImage()!, scale: 1)
+        paint(Ink(c: c)); return c.makeImage()!
     }
 
     // MARK: Tàu hoả
@@ -185,17 +183,6 @@ enum Art {
         i.f(ribbon([(pt(-3.4, -9.6), 2.4), (pt(0.6, -11.4), 2.4), (pt(4.2, -10), 1.9)]), shirt); i.f(ribbon([(pt(3.6, -9.6), 1), (pt(4.6, -5.8), 0.8), (pt(5.4, -2), 0.6)]), shirt); i.f(oval(5.5, -1.6, 0.8, 0.8), 0xD9A07A); for d in [-0.8, 0, 0.8] { i.l(5.6, -1.6, 5.8 + d, -5.4, 0x8CC63E, 0.5) }
         i.f(oval(6.2, -9.8, 1.8, 1.9), 0xD9A07A); i.at(6.6, -10.8, 0.95, rot: 0.5) { nonla(i, 0, 0, 1) }
     }
-    /// Gánh hàng rong.
-    static let vendorFrame = CGRect(x: -16, y: -28, width: 32, height: 30)
-    static func vendor(_ i: Ink, _ st: Double = 1.2) {
-        for d in [-11.0, 11] { i.l(d, -18, d - 3, -7, 0x8A6A42, 0.4); i.l(d, -18, d + 3, -7, 0x8A6A42, 0.4); i.v("M\(d - 4.6) -7 L\(d + 4.6) -7 C\(d + 4) -3.6 \(d + 2.6) -2.4 \(d) -2.4 C\(d - 2.6) -2.4 \(d - 4) -3.6 \(d - 4.6) -7 Z", [0xC9A063, 0x8D6636]); for n in 0..<7 { i.f(oval(d - 3.4 + Double(n) * 1.1, -7.4 - (n % 2 == 0 ? 0.8 : 0), 1.1, 1), d < 0 ? [0xF2A12E, 0xE2612D][n % 2] : [0x6DB548, 0xD63F5A][n % 2]) } }
-        person(i, 0x7A4E9C, 0x26222B, hat: true, step: st); i.s("M-13 -17.4 Q0 -20.6 13 -17.4", 0xB98A4C, 0.9)
-    }
-    static let umbrellaFrame = CGRect(x: -10, y: -36, width: 24, height: 38)
-    static func umbrella(_ i: Ink, _ col: UInt32, _ shirt: UInt32, _ st: Double = 1.4) {
-        person(i, shirt, 0x2C3146, step: st, dress: shirt == 0xF7F3EE); i.f(ribbon([(pt(1, -16.6), 1), (pt(3.2, -17.6), 0.8), (pt(4.2, -19.6), 0.7)]), shirt); i.l(4.2, -18, 3, -33, 0x9AA2AE, 0.55)
-        i.v("M-7.6 -26 C-6 -33.4 11 -34.6 13.4 -26.8 C11.6 -28 9.6 -27.8 8.2 -26.4 C6.6 -27.8 4.4 -27.8 3 -26.2 C1.4 -27.6 -0.8 -27.4 -2.2 -26 C-3.8 -27.2 -6 -27.2 -7.6 -26 Z", [col, col]); for x in [-2.2, 3, 8.2] { i.s("M3 -33 Q\((x + 3) / 2 + (x - 3) * 0.3) -31 \(x) -26.2", 0x000000, 0.35, 0.3) }; i.s("M-5.6 -28.4 C-3 -31.6 1 -32.4 4 -32.4", 0xFFFFFF, 0.6, 0.5); i.l(3, -33, 3, -34.6, 0x9AA2AE, 0.7)
-    }
 
     // MARK: Trâu, cò
 
@@ -216,12 +203,4 @@ enum Art {
             i.f(ribbon([(pt(0, -2), 1.9), (pt(3.6, 0), 1.6), (pt(4.4, 5.4), 1.1)]), 0x5A3B2A); i.f(oval(5, 6.2, 1.4, 0.8), 0xD9A07A); i.f("M-2.6 0 C-3 -5 -2.4 -8.4 0 -8.6 C2.6 -8.6 3 -5 2.6 0 Z", 0xF2EDE0)
             i.f(oval(0.6, -11, 2.2, 2.5), 0xD9A07A); i.f(oval(1.9, -11, 0.3, 0.4), 0x231711); i.l(2.6, -9.8, 9.4, -8.6, 0xB98A3C, 0.8); i.f(ribbon([(pt(0.2, -7.4), 1.1), (pt(3, -6.4), 0.9), (pt(5, -9), 0.7)]), 0xF2EDE0); i.f(oval(5.3, -9.2, 0.8, 0.8), 0xD9A07A); nonla(i, 0.4, -12.6, 1.05) } }
     }
-    static let egretFrame = CGRect(x: -11, y: -24, width: 26, height: 26)
-    static func egret(_ i: Ink, fly: Double? = nil) {
-        if let f = fly { let u = sin(f); i.f("M-10 -11 L-3 -12.6 L-3 -9.6 Z", 0x2A2A2A); i.f(oval(0, -11.4, 5.4, 2.2), 0xFFFFFF); i.f(ribbon([(pt(4, -11.6), 1.2), (pt(6.6, -13), 0.9), (pt(8, -13.2), 1)]), 0xFFFFFF); i.f("M8.6 -14 L13 -12.6 L8.6 -12.4 Z", 0xF2A93B); i.v("M-3 -11.6 C-4 \(-11.6 - 9 * u) -7 \(-11.6 - 11 * u) -10 \(-11.6 - 9 * u) C-6 \(-11.6 - 5 * u) 1 -11 3 -11.4 Z", [0xFFFFFF, 0xD5DEE4]); return }
-        for x in [-0.4, 1.4] { i.l(x, -7, x + 0.3, 0, 0x2C2A28, 0.5); i.l(x + 0.3, 0, x + 1.8, 0, 0x2C2A28, 0.5) }
-        i.v("M-8.6 -6.4 C-5 -11 2 -12.8 4.4 -9.6 C4.4 -6.4 0 -5.2 -8.6 -6.4 Z", [0xFFFFFF, 0xDCE4E8]); i.s("M-7.6 -6.6 C-4 -8.6 -1 -9 2 -8.4", 0xB9C6CE, 0.4)
-        i.s(ribbonLine([pt(3.4, -9.4), pt(6, -12), pt(3.8, -15), pt(5, -18.4), pt(6.6, -19)]), 0xFFFFFF, 1.5); i.f(oval(6.6, -19, 1.7, 1.3), 0xFFFFFF); i.f("M8 -19.6 L13 -18.2 L8 -18.2 Z", 0xF2A93B); i.f(oval(7.2, -19.3, 0.3, 0.3), 0x1B1B1B); i.s("M5.4 -19.6 C3.6 -19.8 2.4 -18.6 1.8 -17.4", 0xFFFFFF, 0.4)
-    }
-    static func ribbonLine(_ p: [P]) -> Path { smooth(p, closed: false) }
 }

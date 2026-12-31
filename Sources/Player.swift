@@ -28,7 +28,21 @@ enum Player {
 
     // MARK: Ai đang phát ra tiếng
 
+    static var isSilent: Bool {
+        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain), n: UInt32 = 0
+        let sys = AudioObjectID(kAudioObjectSystemObject)
+        guard AudioObjectGetPropertyDataSize(sys, &a, 0, nil, &n) == 0, n > 0 else { return false }
+        var ids = [AudioObjectID](repeating: 0, count: Int(n) / 4)
+        guard AudioObjectGetPropertyData(sys, &a, 0, nil, &n, &ids) == 0 else { return false }
+        a.mSelector = kAudioDevicePropertyDeviceIsRunningSomewhere
+        for i in ids.prefix(Int(n) / 4) {
+            var on: UInt32 = 0, m: UInt32 = 4
+            if AudioObjectGetPropertyData(i, &a, 0, nil, &m, &on) != 0 || on != 0 { return false }
+        }
+        return true
+    }
     static func audible() -> Set<String> {
+        if isSilent { return [] }
         var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain), n: UInt32 = 0
         let sys = AudioObjectID(kAudioObjectSystemObject)
         guard AudioObjectGetPropertyDataSize(sys, &a, 0, nil, &n) == 0, n > 0 else { return [] }
@@ -73,7 +87,7 @@ enum Player {
             if parts.count == 2, !["you", "discover", "search", "charts"].contains(parts[0]) { var u = URLComponents(string: "https://soundcloud.com/oembed")!; u.queryItems = [.init(name: "format", value: "json"), .init(name: "url", value: "https://soundcloud.com/\(parts[0])/\(parts[1])")]; p.lookup = u.string }
         case "Spotify": if let r = p.title.range(of: " • ") { p.artist = String(p.title[r.upperBound...]); p.title = String(p.title[..<r.lowerBound]) }
         default: break }
-        if p.title.isEmpty || p.title == s { p.title = "Đang phát trên \(s)" }
+        if p.title.isEmpty || p.title == s { p.title = tr("Đang phát trên \(s)", "Playing on \(s)") }
         return p
     }
     static func clean(_ raw: String, _ site: String) -> String {
@@ -128,17 +142,43 @@ enum Player {
         end tell
         """
     }
-    /// Chọn tab đang phát. Trình duyệt không nói tab nào có tiếng, nên ưu tiên tab đã chọn lần trước, rồi trang có bài cụ thể, rồi tab đang mở.
-    static func pick(_ out: String, last: String) -> (url: String, page: Page)? {
-        let rows = out.split(separator: "\n").compactMap { l -> (Bool, String, Page)? in
+    static func pick(_ out: String, last: String, seen: Set<String> = [], loud: [String] = []) -> (url: String, page: Page)? {
+        var rows = out.split(separator: "\n").compactMap { l -> (isActive: Bool, url: String, page: Page, raw: String)? in
             let c = l.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
             guard c.count == 3, let p = page(c[1], c[2]) else { return nil }
-            return (c[0] == "true", c[1], p)
+            return (c[0] == "true", c[1], p, c[2])
         }
-        func score(_ r: (Bool, String, Page)) -> Int { (r.1 == last ? 8 : 0) + (r.2.lookup != nil ? 4 : r.2.artist.isEmpty ? 0 : 4) + (r.0 ? 2 : 0) }
-        var best: (Bool, String, Page)?
-        for r in rows where best == nil || score(r) > score(best!) { best = r }
-        return best.map { ($0.1, $0.2) }
+        let heard = rows.filter { row in !row.raw.isEmpty && loud.contains { $0.hasPrefix(row.raw) } }
+        if !heard.isEmpty { rows = heard }
+        func score(_ index: Int) -> Int {
+            let row = rows[index], hasTrack = row.page.lookup != nil || !row.page.artist.isEmpty, isNew = hasTrack && !seen.contains(row.url)
+            var total = (row.url == last ? 8 : 0) + (hasTrack ? 4 : 0) + (row.isActive ? 2 : 0)
+            if row.isActive, isNew || !heard.isEmpty { total += 16 } else if isNew, !seen.isEmpty { total += 6 }
+            return total
+        }
+        guard let best = rows.indices.max(by: { score($0) == score($1) ? $0 > $1 : score($0) < score($1) }) else { return nil }
+        return (rows[best].url, rows[best].page)
+    }
+    static func urls(_ out: String) -> Set<String> {
+        return Set(out.split(separator: "\n").compactMap { line in let c = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false); return c.count == 3 ? String(c[1]) : nil })
+    }
+    static func loudTabs(_ pid: pid_t) -> [String] {
+        guard AXIsProcessTrusted() else { return [] }
+        func read<T>(_ e: AXUIElement, _ key: String) -> T? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, key as CFString, &v) == .success ? v as? T : nil }
+        let app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.25)
+        var queue = ((read(app, kAXWindowsAttribute) as [AXUIElement]?) ?? []).map { ($0, 0) }, next = 0, found: [String] = []
+        while next < queue.count, next < 500 {
+            let (e, depth) = queue[next]; next += 1; let role: String = read(e, kAXRoleAttribute) ?? ""
+            if role == "AXWebArea" { continue }
+            if role == kAXRadioButtonRole as String {
+                for key in [kAXTitleAttribute, kAXDescriptionAttribute] {
+                    if let label: String = read(e, key), ["audio playing", "phát âm thanh", "playing audio"].contains(where: { label.localizedCaseInsensitiveContains($0) }) { found.append(label); break }
+                }
+                continue
+            }
+            if depth < 12 { queue += ((read(e, kAXChildrenAttribute) as [AXUIElement]?) ?? []).map { ($0, depth + 1) } }
+        }
+        return found
     }
 
     // MARK: Phím phát nhạc của bàn phím

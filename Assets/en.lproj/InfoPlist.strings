@@ -1,0 +1,6 @@
+"NSAppleEventsUsageDescription" = "Moshi Dock needs this to see the song playing, control the player and empty the Trash.";
+"NSMicrophoneUsageDescription" = "Moshi Dock uses the microphone when you record voice or video with sound.";
+"NSCalendarsFullAccessUsageDescription" = "Moshi Dock shows your next event on the dock.";
+"NSDownloadsFolderUsageDescription" = "Moshi Dock shows the newest files in this folder.";
+"NSDocumentsFolderUsageDescription" = "Moshi Dock shows the newest files in this folder.";
+"NSDesktopFolderUsageDescription" = "Moshi Dock shows the newest files in this folder.";

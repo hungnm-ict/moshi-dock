@@ -30,19 +30,19 @@ final class BellPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    init(path: String, icon: NSImage, badge: String?, size: Double, x: Double, floor: Double, pixel: Bool, scale: Double, done: @escaping (BellPanel) -> Void) {
+    init(path: String, icon: NSImage, badge: String?, size: Double, x: Double, floor: Double, scale: Double, done: @escaping (BellPanel) -> Void) {
         self.path = path
         let pad = 14.0, w = size + pad * 2, rise = size + 16, h = rise + size * 0.35 + pad
         super.init(contentRect: NSRect(x: x - w / 2, y: floor, width: w, height: h), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false; backgroundColor = .clear; hasShadow = false; hidesOnDeactivate = false; isMovable = false; isReleasedWhenClosed = false; animationBehavior = .none
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 2)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
-        title = "Dock Studio"
+        title = "Moshi Dock"
         let v = BellView(frame: NSRect(x: 0, y: 0, width: w, height: h)); v.tap = { [weak self] in guard let self else { return }; Apps.shared.open(self.path); done(self) }
         v.wantsLayer = true; contentView = v
-        v.setAccessibilityElement(true); v.setAccessibilityRole(.button); v.setAccessibilityLabel("\(Apps.shared.name(path)) có thông báo mới")
+        v.setAccessibilityElement(true); v.setAccessibilityRole(.button); v.setAccessibilityLabel(tr("\(Apps.shared.name(path)) có thông báo mới", "\(Apps.shared.name(path)) has a new notification"))
         art.frame = CGRect(x: pad, y: -size - 6, width: size, height: size); art.contentsScale = scale
-        art.contents = icon.cgImage(forProposedRect: nil, context: nil, hints: nil); if pixel { art.magnificationFilter = .nearest }
+        art.contents = icon.cgImage(forProposedRect: nil, context: nil, hints: nil)
         art.minificationFilter = .trilinear; v.layer?.addSublayer(art)
         if let badge { Self.addBadge(badge, to: art, size: size, scale: scale) }
         let a = CAKeyframeAnimation(keyPath: "transform.translation.y")

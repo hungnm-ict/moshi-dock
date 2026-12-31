@@ -6,25 +6,25 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .music: "Nhạc"; case .calendar: "Lịch"; case .clock: "Đồng hồ"; case .weather: "Thời tiết"
-        case .system: "Hệ thống"; case .focus: "Tập trung"; case .clipboard: "Bảng nhớ tạm"
-        case .voice: "Ghi âm"; case .capture: "Chụp và quay màn hình"; case .pet: "Thú nuôi"
-        case .quota: "Hạn mức AI"
+        case .music: tr("Nhạc", "Music"); case .calendar: tr("Lịch", "Calendar"); case .clock: tr("Đồng hồ", "Clock"); case .weather: tr("Thời tiết", "Weather")
+        case .system: tr("Hệ thống", "System"); case .focus: tr("Tập trung", "Focus"); case .clipboard: tr("Bảng nhớ tạm", "Clipboard")
+        case .voice: tr("Ghi âm", "Voice"); case .capture: tr("Chụp và quay màn hình", "Screenshot and recording"); case .pet: tr("Thú nuôi", "Pet")
+        case .quota: tr("Hạn mức AI", "AI limits")
         }
     }
     var detail: String {
         switch self {
-        case .music: "Spotify, Apple Music, YouTube, SoundCloud, VLC… Có lời bài hát với Spotify và Apple Music"
-        case .calendar: "Sự kiện kế tiếp, lịch tháng kèm âm lịch"
-        case .clock: "Giờ hiện tại và giờ các thành phố khác"
-        case .weather: "Nhiệt độ, 12 giờ tới và 5 ngày tới"
-        case .system: "CPU, bộ nhớ, pin, ổ đĩa, mạng"
-        case .focus: "Hẹn giờ tập trung, thuyền trôi theo phiên"
-        case .clipboard: "20 đoạn chữ đã chép gần nhất"
-        case .voice: "Ghi micro hoặc tiếng của máy, nghe lại ngay trên dock"
-        case .quota: "Claude và Codex đã dùng bao nhiêu, bao giờ làm mới"
-        case .pet: "Cho ăn, chơi bóng, vuốt ve bạn nhỏ trên dock"
-        case .capture: "Ảnh và video theo vùng, cửa sổ hoặc cả màn hình"
+        case .music: tr("Spotify, Apple Music, YouTube, SoundCloud, VLC… Có lời bài hát với Spotify và Apple Music", "Spotify, Apple Music, YouTube, SoundCloud, VLC… With lyrics for Spotify and Apple Music")
+        case .calendar: tr("Sự kiện kế tiếp, lịch tháng kèm âm lịch", "Next event, month view with lunar dates")
+        case .clock: tr("Giờ hiện tại và giờ các thành phố khác", "The time here and in other cities")
+        case .weather: tr("Nhiệt độ, 12 giờ tới và 5 ngày tới", "Temperature, the next 12 hours and 5 days")
+        case .system: tr("CPU, bộ nhớ, pin, ổ đĩa, mạng", "CPU, memory, battery, disk, network")
+        case .focus: tr("Hẹn giờ tập trung", "Focus timer")
+        case .clipboard: tr("20 đoạn chữ đã chép gần nhất", "The last 20 texts you copied")
+        case .voice: tr("Ghi micro hoặc tiếng của máy, nghe lại ngay trên dock", "Record the microphone or system audio and play it back on the dock")
+        case .quota: tr("Claude và Codex đã dùng bao nhiêu, bao giờ làm mới", "How much of Claude and Codex is used, and when it resets")
+        case .pet: tr("Cho ăn, chơi bóng, vuốt ve bạn nhỏ trên dock", "Feed, play ball with and pet the little friend on your dock")
+        case .capture: tr("Ảnh và video theo vùng, cửa sổ hoặc cả màn hình", "Images and videos of an area, a window or the full screen")
         }
     }
     var symbol: String {
@@ -32,17 +32,21 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .music: "music.note"; case .calendar: "calendar"; case .clock: "clock"; case .weather: "cloud.sun"
         case .system: "cpu"; case .focus: "timer"; case .clipboard: "doc.on.clipboard"
         case .voice: "mic"; case .capture: "camera.viewfinder"; case .pet: "pawprint"
-        case .quota: sign("gauge.medium", "gauge")
+        case .quota: "gauge.medium"
         }
     }
 }
 
 enum HideMode: String, Codable, CaseIterable { case always, dodge, auto
-    var title: String { switch self { case .always: "Luôn hiện"; case .dodge: "Né cửa sổ"; case .auto: "Tự ẩn" } }
+    var title: String { switch self { case .always: tr("Luôn hiện", "Always shown"); case .dodge: tr("Né cửa sổ", "Avoid windows"); case .auto: tr("Tự ẩn", "Auto-hide") } }
     var detail: String { switch self {
-        case .always: "Dock ở yên trên màn hình, cửa sổ phóng to dừng lại phía trên dock."
-        case .dodge: "Dock lặn xuống khi có cửa sổ che chỗ của nó. Chạm mép dưới màn hình để gọi lên."
-        case .auto: "Dock chỉ nổi lên khi bạn chạm mép dưới màn hình." } }
+        case .always: tr("Dock ở yên trên màn hình, cửa sổ phóng to dừng lại phía trên dock.", "The dock stays on screen and zoomed windows stop above it.")
+        case .dodge: tr("Dock lặn xuống khi có cửa sổ che chỗ của nó. Chạm mép dưới màn hình để gọi lên.", "The dock slides away when a window covers its place. Touch the bottom edge to bring it back.")
+        case .auto: tr("Dock chỉ nổi lên khi bạn chạm mép dưới màn hình.", "The dock appears only when you touch the bottom edge.") } }
+}
+
+enum Rise: String, Codable, CaseIterable { case auto, tall, bar
+    var title: String { switch self { case .auto: tr("Tự hạ khi có cửa sổ", "Lower under windows"); case .tall: tr("Luôn nhô lên", "Always above"); case .bar: tr("Không có cảnh, chỉ thanh dock", "No scene, just the bar") } }
 }
 
 struct City: Codable, Equatable { var name: String; var lat: Double; var lon: Double }
@@ -58,28 +62,22 @@ struct Workspace: Codable, Identifiable, Equatable {
 }
 
 struct Config: Codable {
-    var theme = ThemeID.ben
-    var iconSize = 46.0
+    var theme = ThemeID.hanoi
+    var iconSize = 58.0
     var magnifyOn = true
-    var magnify = 1.55
-    var hideMode = HideMode.dodge
+    var magnify = 1.35
+    var hideMode = HideMode.always
     var room = RoomMode.full    // chừa chỗ cho dock khi luôn hiện
     var allScreens = false
     var showLabels = true
-    var showBoat = true
-    var smooth = Smooth.auto    // số hình mỗi giây của cảnh
+    var smooth = Smooth.calm
+    var motion = true
+    var rise = Rise.auto
+    var language = Language.vi
     var showOtherRunning = true
-    var badges = false
+    var badges = true
     var ring = true            // nhảy khi có thông báo mới
     var replaceDock = false
-    var autoUpdate = true      // có tìm bản mới không
-    var askUpdate = true       // hỏi trước khi cài
-    var laterVersion = ""      // bản người dùng bấm Để sau, và hỏi lại khi nào
-    var laterUntil = 0.0
-    var updates: UpdateMode {
-        get { !autoUpdate ? .off : askUpdate ? .ask : .auto }
-        set { autoUpdate = newValue != .off; if newValue != .off { askUpdate = newValue == .ask } }
-    }
     var welcomed = false
     var workspaces: [Workspace] = []
     var current = ""
@@ -105,20 +103,23 @@ struct Config: Codable {
 @Observable final class Store {
     static let shared = Store()
     static let dir: URL = {
-        let base = ProcessInfo.processInfo.environment["BEN_HOME"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Ben")
+        let base = ProcessInfo.processInfo.environment["DOCK_HOME"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Moshi Dock")
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         return base
     }()
     private static var file: URL { dir.appendingPathComponent("config.json") }
 
-    var config: Config { didSet { scheduleSave(); onChange?() } }
+    var config: Config { didSet { if config.language != oldValue.language { Lang.shared.current = config.language }; scheduleSave(); onChange?() } }
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var pending: DispatchWorkItem?
 
     init() {
-        config = Self.load()
-        if config.workspaces.isEmpty { config.workspaces = Self.seed() }
+        config = Self.load(); Lang.shared.current = config.language
+        if config.workspaces.isEmpty {
+            config.workspaces = Self.seed()
+            if let size = CFPreferencesCopyAppValue("tilesize" as CFString, "com.apple.dock" as CFString) as? Double, size >= 32 { config.iconSize = min(size, 72) }
+        }
         if !config.addedCapture { // bản đầu có hai tiện ích này: đặt sẵn vào không gian đang dùng
             let i = config.workspaces.firstIndex { $0.id == config.current } ?? 0
             for k in [WidgetKind.capture, .voice] where !config.workspaces[i].widgets.contains(k) { config.workspaces[i].widgets.append(k) }

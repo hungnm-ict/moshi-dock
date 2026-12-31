@@ -3,10 +3,10 @@ import AppKit
 /// Cửa sổ dừng ở đâu khi dock luôn hiện.
 enum RoomMode: String, Codable, CaseIterable {
     case full, behind, snug, none
-    var title: String { switch self { case .full: "Trên cả cảnh và thú"; case .behind: "Giữa cảnh và thú"; case .snug: "Sát thanh dock"; case .none: "Không chừa" } }
+    var title: String { switch self { case .full: tr("Trên cả cảnh và thú", "Above the scene and pets"); case .behind: tr("Giữa cảnh và thú", "Between the scene and pets"); case .snug: tr("Sát thanh dock", "Right above the dock"); case .none: tr("Không chừa", "No room kept") } }
 }
 
-/// macOS chỉ chừa chỗ cho Dock của chính nó, nên cửa sổ phóng to sẽ chạy xuống dưới Dock Studio.
+/// macOS chỉ chừa chỗ cho Dock của chính nó, nên cửa sổ phóng to sẽ chạy xuống dưới Moshi Dock.
 /// Ở chế độ Luôn hiện, cửa sổ nào chạm đáy màn hình thì được co chiều cao lại cho vừa phía trên dock. Cần quyền Trợ năng.
 /// Chỉ đụng tới cửa sổ chạm đáy (phóng to, xếp nửa màn hình, xếp góc); cửa sổ người dùng tự kéo xuống thấp thì để yên.
 final class Room {
@@ -16,17 +16,19 @@ final class Room {
     private var seen: [CGWindowID: CGRect] = [:]
     private var tries: [CGWindowID: Int] = [:]
     private var working = false, turn = 0
-    private let queue = DispatchQueue(label: "ben.room")
-    private let only = ProcessInfo.processInfo.environment["BEN_ROOM_PID"].flatMap { pid_t($0) }        // lúc thử chỉ đụng cửa sổ thử
+    private let queue = DispatchQueue(label: "moshidock.room")
+    private let only = ProcessInfo.processInfo.environment["DOCK_ROOM_PID"].flatMap { pid_t($0) }        // lúc thử chỉ đụng cửa sổ thử
 
     /// Cảnh nhô lên trên mép dock bao nhiêu điểm, đo từ hình xuất ở cỡ 46.
-    static let skyline: [ThemeID: Double] = [.ben: 40, .beca: 28, .caphe: 53, .caurong: 59, .cyberpunk: 62, .dalat: 60, .daytoc: 15, .deche: 57, .dienbien: 61, .donglua: 42, .giangsinh: 62, .hanoi: 63, .hue: 62, .khonggian: 64, .khunglong: 66, .phoco: 42, .saigon: 64, .saigonmua: 59, .sapa: 42, .suongmai: 7, .tau: 50, .tet: 47, .thanchi: 6, .thaonguyen: 60, .laclong: 56, .trongdong: 60, .giong: 62, .aulac: 58, .haibatrung: 62, .bachdang: 58, .thanglong: 62, .champa: 62, .quangtrung: 62, .trieunguyen: 60]
+    static let skyline: [ThemeID: Double] = [.caphe: 53, .hanoi: 63, .sapa: 42, .tau: 50, .tet: 47, .thanchi: 55, .bacgiang: 48, .tokyo: 62, .singapore: 50, .london: 62, .thuonghai: 63,
+        .hamquy: 58, .luuday: 62, .anhhung: 63, .longdat: 48, .khoivuong: 62]
     /// Khoảng từ mép trên dock tới đáy cửa sổ.
-    static func gap(_ mode: RoomMode, _ theme: Theme, _ k: Double, pets: Double) -> Double {
+    static func gap(_ mode: RoomMode, _ theme: Theme, _ k: Double, pets: Double, rise: Rise = .auto) -> Double {
         // Nằm giữa: đáy cửa sổ khuất sau hàng cây, cảnh vẽ đè lên cửa sổ, thú đi phía trước. Ở cỡ biểu tượng 32 là 12 điểm trên mép dock.
-        if mode == .behind { return max(8, min(17.25, skyline[theme.id] ?? 0) * k) }
+        let sky = rise == .bar ? 0 : skyline[theme.id] ?? 0
+        if mode == .behind { return max(8, min(17.25, sky) * k) }
         guard mode == .full else { return 8 }
-        return max((skyline[theme.id] ?? (theme.scene ? 60 : 0)) * k, pets) + 8
+        return max(sky * k, pets) + 8
     }
     private var on: Bool { let c = Store.shared.config; return c.hideMode == .always && c.room != .none }
 
@@ -36,7 +38,7 @@ final class Room {
         let tall = pets.hidden || pets.actors.isEmpty ? 0 : pets.actors.map { 48 * pets.scale($0) + Pets.lift(s.theme) * pets.size }.max()!
         // Toạ độ cửa sổ tính từ trên xuống. Đáy là chân dock: mép màn hình, hoặc mép trên Dock macOS nếu Dock đó còn hiện.
         let areas = docks.map { d -> (screen: CGRect, floor: Double, limit: Double) in let f = d.screen.frame
-            return (CGRect(x: f.minX, y: flip - f.maxY, width: f.width, height: f.height), flip - d.panel.frame.minY, flip - d.dockRect.maxY - Self.gap(s.config.room, s.theme, d.state.k, pets: d.state.primary ? tall : 0)) }
+            return (CGRect(x: f.minX, y: flip - f.maxY, width: f.width, height: f.height), flip - d.panel.frame.minY, flip - d.dockRect.maxY - Self.gap(s.config.room, s.theme, d.state.k, pets: d.state.primary ? tall : 0, rise: s.config.rise)) }
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         var now: [CGWindowID: CGRect] = [:], jobs: [(id: CGWindowID, pid: pid_t, from: CGRect, bottom: Double)] = []
         for w in list {

@@ -29,7 +29,7 @@ final class Popup {
         let p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = .popUpMenu; p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]; p.hidesOnDeactivate = false; p.animationBehavior = .none
-        p.title = "Dock Studio"
+        p.title = "Moshi Dock"
         let h = FirstClickView(rootView: PopFrame(kind: k, theme: Store.shared.theme) { [weak self] size in self?.fit(size) })
         h.loose(); p.contentView = h; panel = p
         fit(h.fittingSize)
@@ -83,7 +83,7 @@ struct PopFrame: Seen {
         .onAppear { withAnimation(.spring(duration: 0.24, bounce: 0.12)) { up = true } }
     }
     private var backing: Color? {
-        theme.id == .ben ? River.colors(River.hour).bottom.opacity(0.8) : theme.panel
+        theme.panel
     }
 }
 
@@ -103,14 +103,16 @@ struct MusicPanel: Seen {
     var seen: some View {
         let m = Music.shared
         VStack(spacing: 14) {
-            HStack(spacing: 14) {
+            Button { m.reveal(); Popup.shared.close() } label: { HStack(spacing: 14) {
                 ArtView(size: 84, radius: 12)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(m.hasTrack ? m.title : "Chưa phát nhạc").font(.system(size: 16, weight: .semibold)).lineLimit(2)
-                    Text(m.hasTrack ? m.artist : "Mở Spotify, YouTube, SoundCloud… rồi phát một bài.").font(.system(size: 13)).foregroundStyle(Theme.dim).lineLimit(2)
+                    Text(m.hasTrack ? m.title : tr("Chưa phát nhạc", "Nothing playing")).font(.system(size: 16, weight: .semibold)).lineLimit(2)
+                    Text(m.hasTrack ? m.artist : tr("Mở Spotify, YouTube, SoundCloud… rồi phát một bài.", "Open Spotify, YouTube, SoundCloud… and play a song.")).font(.system(size: 13)).foregroundStyle(Theme.dim).lineLimit(2)
                     if m.hasTrack, let s = m.source, s.name != m.artist { Text(s.name).font(.system(size: 11)).foregroundStyle(Theme.dim).padding(.top, 2) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            }
+                if m.hasTrack { Image(systemName: "arrow.up.forward").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.dim) }
+            }.contentShape(Rectangle()) }.buttonStyle(.plain).disabled(!m.hasTrack)
+                .help(m.hasTrack ? tr("Mở \(m.source?.app ?? "")", "Open \(m.source?.app ?? "")") : "")
             if m.hasTrack && m.duration > 0 {
                 TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                     let t = scrub ?? m.now
@@ -127,15 +129,15 @@ struct MusicPanel: Seen {
                 }
             }
             HStack(spacing: 10) {
-                btn("backward.end.fill", 16, "Bài trước") { m.command("previous track") }
-                btn(m.playing ? "pause.fill" : "play.fill", 24, m.playing ? "Tạm dừng" : "Phát") { m.command("playpause") }
-                btn("forward.end.fill", 16, "Bài tiếp") { m.command("next track") }
+                btn("backward.end.fill", 16, tr("Bài trước", "Previous track")) { m.command("previous track") }
+                btn(m.playing ? "pause.fill" : "play.fill", 24, m.playing ? tr("Tạm dừng", "Pause") : tr("Phát", "Play")) { m.command("playpause") }
+                btn("forward.end.fill", 16, tr("Bài tiếp", "Next track")) { m.command("next track") }
             }.frame(maxWidth: .infinity)
                 .overlay(alignment: .trailing) {
-                    if m.hasTrack && m.hasLyrics { btn("quote.bubble\(showLyrics ? ".fill" : "")", 15, "Lời bài hát") { showLyrics.toggle(); if showLyrics { m.loadLyrics() } } }
+                    if m.hasTrack && m.hasLyrics { btn("quote.bubble\(showLyrics ? ".fill" : "")", 15, tr("Lời bài hát", "Lyrics")) { showLyrics.toggle(); if showLyrics { m.loadLyrics() } } }
                 }
             if m.hasTrack && !m.allowed {
-                Button(m.hasLyrics ? "Cho phép Dock Studio điều khiển \(m.source?.name ?? "trình phát")" : "Cho phép đọc tên bài từ \(m.source?.app ?? "trình phát")") { Script.permission(m.source!.id, ask: true) { s in if s == 0 { m.refresh() } else { openPrivacy("Automation") } } }.controlSize(.large)
+                Button(m.hasLyrics ? tr("Cho phép Moshi Dock điều khiển \(m.source?.name ?? "trình phát")", "Allow Moshi Dock to control \(m.source?.name ?? "the player")") : tr("Cho phép đọc tên bài từ \(m.source?.app ?? "trình phát")", "Allow reading the song title from \(m.source?.app ?? "the player")")) { Script.permission(m.source!.id, ask: true) { s in if s == 0 { m.refresh() } else { openPrivacy("Automation") } } }.controlSize(.large)
             }
             if showLyrics && m.hasTrack && m.hasLyrics {
                 if m.lyrics.isEmpty { Text(m.lyricState).font(.system(size: 13)).foregroundStyle(Theme.dim).frame(height: 60).follow(m.title) { _ in m.loadLyrics() } }
@@ -180,32 +182,32 @@ struct CalendarPanel: Seen {
         let a = Agenda.shared, lt = Agenda.lunarDay(today), td = cal.dateComponents([.day, .month, .weekday], from: today)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(VN.weekdayLong(td.weekday!)), \(td.day!) tháng \(td.month!)").font(.system(size: 18, weight: .semibold))
-                Text("Âm lịch: \(lt.day) tháng \(lt.month)\(lt.leap ? " nhuận" : "")").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                Text(tr("\(VN.weekdayLong(td.weekday!)), \(td.day!) tháng \(td.month!)", "\(VN.weekdayLong(td.weekday!)), \(td.day!) \(VN.monthLong(td.month!))")).font(.system(size: 18, weight: .semibold))
+                Text(tr("Âm lịch: \(lt.day) tháng \(lt.month)\(lt.leap ? " nhuận" : "")\(Agenda.lunarNote(today).map { ", " + $0 } ?? "")", "Lunar date: day \(lt.day), month \(lt.month)\(lt.leap ? " (leap)" : "")\(Agenda.lunarNote(today).map { ", " + $0 } ?? "")")).font(.system(size: 13)).foregroundStyle(Theme.dim)
             }
             HStack {
-                Text("Tháng \(c.month!), \(String(c.year!))").font(.system(size: 13, weight: .semibold)); Spacer()
-                if shift != 0 { Button("Hôm nay") { shift = 0 }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
-                Button { shift -= 1 } label: { Image(systemName: "chevron.left").frame(width: 18, height: 16) }.buttonStyle(Ghost(pad: 4)).accessibilityLabel("Tháng trước")
-                Button { shift += 1 } label: { Image(systemName: "chevron.right").frame(width: 18, height: 16) }.buttonStyle(Ghost(pad: 4)).accessibilityLabel("Tháng sau")
+                Text(tr("Tháng \(c.month!), \(String(c.year!))", "\(VN.monthLong(c.month!)) \(String(c.year!))")).font(.system(size: 13, weight: .semibold)); Spacer()
+                if shift != 0 { Button(tr("Hôm nay", "Today")) { shift = 0 }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
+                Button { shift -= 1 } label: { Image(systemName: "chevron.left").frame(width: 18, height: 16) }.buttonStyle(Ghost(pad: 4)).accessibilityLabel(tr("Tháng trước", "Previous month"))
+                Button { shift += 1 } label: { Image(systemName: "chevron.right").frame(width: 18, height: 16) }.buttonStyle(Ghost(pad: 4)).accessibilityLabel(tr("Tháng sau", "Next month"))
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 4), count: 7), spacing: 3) {
-                ForEach(["T2", "T3", "T4", "T5", "T6", "T7", "CN"], id: \.self) { Text($0).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.dim) }
+                ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { Text(VN.weekday($0)).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.dim) }
                 ForEach(0..<((lead + n + 6) / 7 * 7), id: \.self) { i in
                     let d = i - lead + 1
                     if d >= 1 && d <= n {
-                        let date = cal.date(byAdding: .day, value: d - 1, to: base)!, l = Agenda.lunarDay(date), now = cal.isDateInToday(date)
+                        let date = cal.date(byAdding: .day, value: d - 1, to: base)!, l = Agenda.lunarDay(date), now = cal.isDateInToday(date), isTet = !l.leap && l.month == 1 && l.day <= 3, isMarked = isTet || l.day == 1 || l.day == 15
                         VStack(spacing: -1) {
                             Text("\(d)").font(.system(size: 13.5, weight: now ? .bold : .medium)).monospacedDigit()
-                            Text(l.day == 1 ? "\(l.day)/\(l.month)" : "\(l.day)").font(.system(size: 9.5, weight: l.day == 1 || l.day == 15 ? .bold : .regular)).foregroundStyle(now ? AnyShapeStyle(onDay.opacity(0.75)) : l.day == 1 || l.day == 15 ? AnyShapeStyle(.tint) : AnyShapeStyle(Theme.dim))
-                        }.foregroundStyle(now ? AnyShapeStyle(onDay) : AnyShapeStyle(.primary)).frame(width: 38, height: 32)
+                            Text(isTet ? tr("Tết", "Tết") : l.day == 1 ? "\(l.day)/\(l.month)" : "\(l.day)").font(.system(size: 9.5, weight: isMarked ? .bold : .regular)).foregroundStyle(now ? AnyShapeStyle(onDay.opacity(0.75)) : isTet ? AnyShapeStyle(Color(hex: 0xE5484D)) : isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(Theme.dim))
+                        }.foregroundStyle(now ? AnyShapeStyle(onDay) : AnyShapeStyle(.primary)).frame(width: 38, height: 32).help(Agenda.lunarNote(date) ?? "")
                             .background { if now { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Store.shared.theme.tint ?? Color(hex: 0xFFD08A)) } }
                     } else { Color.clear.frame(width: 38, height: 32) }
                 }
             }
             Divider()
             if a.granted {
-                if a.items.isEmpty { Text("14 ngày tới chưa có sự kiện nào.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
+                if a.items.isEmpty { Text(tr("14 ngày tới chưa có sự kiện nào.", "No events in the next 14 days.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
                 ForEach(a.items.prefix(4)) { e in
                     HStack(spacing: 9) {
                         Circle().fill(e.color).frame(width: 8, height: 8)
@@ -213,10 +215,10 @@ struct CalendarPanel: Seen {
                         Text(VN.when(e)).font(.system(size: 12)).foregroundStyle(Theme.dim).lineLimit(1).fixedSize()
                     }
                 }
-                Button("Mở Lịch") { if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") { Apps.shared.open(u.path); Popup.shared.close() } }
+                Button(tr("Mở Lịch", "Open Calendar")) { if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") { Apps.shared.open(u.path); Popup.shared.close() } }
             } else {
-                Text("Cho Dock Studio đọc Lịch để thấy sự kiện kế tiếp ngay trên dock.").font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                Button(a.status == .notDetermined ? "Cho phép đọc Lịch" : "Mở phần quyền riêng tư") { a.ask() }.controlSize(.large)
+                Text(tr("Cho Moshi Dock đọc Lịch để thấy sự kiện kế tiếp ngay trên dock.", "Let Moshi Dock read Calendar to see your next event on the dock.")).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                Button(a.status == .notDetermined ? tr("Cho phép đọc Lịch", "Allow Calendar") : tr("Mở phần quyền riêng tư", "Open Privacy settings")) { a.ask() }.controlSize(.large)
             }
         }.frame(width: 290)
     }
@@ -224,7 +226,7 @@ struct CalendarPanel: Seen {
 
 struct ClockPanel: Seen {
     static let zones: [(String, String)] = [("Asia/Ho_Chi_Minh", "TP. Hồ Chí Minh"), ("Asia/Tokyo", "Tokyo"), ("Asia/Seoul", "Seoul"), ("Asia/Singapore", "Singapore"), ("Asia/Shanghai", "Thượng Hải"), ("Australia/Sydney", "Sydney"), ("Asia/Dubai", "Dubai"), ("Europe/Paris", "Paris"), ("Europe/Berlin", "Berlin"), ("Europe/London", "London"), ("America/New_York", "New York"), ("America/Chicago", "Chicago"), ("America/Los_Angeles", "Los Angeles")]
-    static func name(_ z: String) -> String { zones.first { $0.0 == z }?.1 ?? z }
+    static func name(_ z: String) -> String { switch z { case "Asia/Ho_Chi_Minh": tr("TP. Hồ Chí Minh", "Ho Chi Minh City"); case "Asia/Shanghai": tr("Thượng Hải", "Shanghai"); default: zones.first { $0.0 == z }?.1 ?? z } }
     var seen: some View {
         let st = Store.shared
         TimelineView(.periodic(from: .now, by: 1)) { t in
@@ -239,14 +241,14 @@ struct ClockPanel: Seen {
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(Self.name(z)).font(.system(size: 14, weight: .medium))
-                            Text(dh == 0 ? "Cùng giờ" : "\(dh > 0 ? "Sớm hơn" : "Chậm hơn") \(abs(dh).formatted(.number.locale(Locale(identifier: "vi_VN")))) giờ").font(.system(size: 11.5)).foregroundStyle(Theme.dim)
+                            Text(dh == 0 ? tr("Cùng giờ", "Same time") : tr("\(dh > 0 ? "Sớm hơn" : "Chậm hơn") \(abs(dh).formatted(.number.locale(Locale(identifier: "vi_VN")))) giờ", "\(abs(dh).formatted(.number.locale(Locale(identifier: "en_GB")))) h \(dh > 0 ? "ahead" : "behind")")).font(.system(size: 11.5)).foregroundStyle(Theme.dim)
                         }
                         Spacer()
                         Text(Self.time(t.date, tz)).font(.system(size: 18, weight: .medium)).monospacedDigit()
-                        Button { st.config.worldClocks.removeAll { $0 == z } } label: { Image(systemName: "minus.circle").foregroundStyle(Theme.dim) }.buttonStyle(Ghost(pad: 3)).accessibilityLabel("Bỏ \(Self.name(z))")
+                        Button { st.config.worldClocks.removeAll { $0 == z } } label: { Image(systemName: "minus.circle").foregroundStyle(Theme.dim) }.buttonStyle(Ghost(pad: 3)).accessibilityLabel(tr("Bỏ \(Self.name(z))", "Remove \(Self.name(z))"))
                     }
                 }
-                Menu("Thêm thành phố") { ForEach(Self.zones.filter { !st.config.worldClocks.contains($0.0) }, id: \.0) { z in Button(z.1) { st.config.worldClocks.append(z.0) } } }.fixedSize()
+                Menu(tr("Thêm thành phố", "Add city")) { ForEach(Self.zones.filter { !st.config.worldClocks.contains($0.0) }, id: \.0) { z in Button(z.1) { st.config.worldClocks.append(z.0) } } }.fixedSize()
             }
         }.frame(width: 260)
     }
@@ -266,14 +268,14 @@ struct WeatherPanel: Seen {
                 VStack(alignment: .leading, spacing: 0) {
                     Button { editing.toggle(); focus = editing } label: { HStack(spacing: 4) { Text(Store.shared.config.city.name).font(.system(size: 14, weight: .semibold)).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)) } }.buttonStyle(Ghost(pad: 4)).padding(.leading, -4)
                     Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--").font(.system(size: 46, weight: .semibold)).monospacedDigit()
-                    Text(w.failed ? "Không tải được thời tiết. Dock Studio sẽ thử lại." : "\(Weather.text(w.code)), cảm giác \(Int(w.feels.rounded()))°").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    Text(w.failed ? tr("Không tải được thời tiết. Moshi Dock sẽ thử lại.", "Could not load the weather. Moshi Dock will try again.") : tr("\(Weather.text(w.code)), cảm giác \(Int(w.feels.rounded()))°", "\(Weather.text(w.code)), feels like \(Int(w.feels.rounded()))°")).font(.system(size: 13)).foregroundStyle(Theme.dim)
                 }
                 Spacer()
                 Image(systemName: Weather.symbol(w.code, w.night)).symbolRenderingMode(Theme.skyMode).font(.system(size: 44)).padding(.top, 8)
             }
             if editing {
-                TextField("Tìm thành phố", text: $q).textFieldStyle(.roundedBorder).focused($focus).onSubmit { Weather.search(q) { found = $0; searched = true } }
-                if searched && found.isEmpty { Text("Không tìm thấy. Thử tên không dấu.").font(.system(size: 12)).foregroundStyle(Theme.dim) }
+                TextField(tr("Tìm thành phố", "Find a city"), text: $q).textFieldStyle(.roundedBorder).focused($focus).onSubmit { Weather.search(q) { found = $0; searched = true } }
+                if searched && found.isEmpty { Text(tr("Không tìm thấy. Thử tên không dấu.", "Not found. Try the name without accents.")).font(.system(size: 12)).foregroundStyle(Theme.dim) }
                 ForEach(found, id: \.name) { c in Button { Store.shared.config.city = c; w.tick(); editing = false } label: { Text(c.name).font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(Ghost()) }
             }
             ScrollView(.horizontal, showsIndicators: false) {
@@ -294,7 +296,7 @@ struct WeatherPanel: Seen {
                     Text("\(Int(d.hi.rounded()))°").frame(width: 28, alignment: .trailing)
                 }.font(.system(size: 13)).monospacedDigit()
             }
-            Text("Độ ẩm \(w.humidity)%. Gió \(Int(w.wind.rounded())) km/h. Nguồn: Open-Meteo.").font(.system(size: 11)).foregroundStyle(Theme.dim)
+            Text(tr("Độ ẩm \(w.humidity)%. Gió \(Int(w.wind.rounded())) km/h. Nguồn: Open-Meteo.", "Humidity \(w.humidity)%. Wind \(Int(w.wind.rounded())) km/h. Source: Open-Meteo.")).font(.system(size: 11)).foregroundStyle(Theme.dim)
         }.frame(width: 310)
     }
 }
@@ -310,11 +312,11 @@ struct SystemPanel: Seen {
                 g.stroke(p, with: .style(.tint), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
                 p.addLine(to: CGPoint(x: z.width, y: z.height)); p.addLine(to: CGPoint(x: 0, y: z.height)); p.closeSubpath(); g.opacity = 0.18; g.fill(p, with: .style(.tint))
             }.frame(height: 56)
-            meter("Bộ nhớ", "\(SystemStats.bytes(s.memUsed)) / \(SystemStats.bytes(s.memTotal))", s.memUsed / s.memTotal)
-            meter("Ổ đĩa", "Còn \(SystemStats.bytes(s.diskFree))", 1 - s.diskFree / s.diskTotal)
-            if let b = s.battery { meter("Pin", "\(b)%\(s.charging ? ", cắm sạc" : "")", Double(b) / 100, warnLow: true) }
+            meter(tr("Bộ nhớ", "Memory"), "\(SystemStats.bytes(s.memUsed)) / \(SystemStats.bytes(s.memTotal))", s.memUsed / s.memTotal)
+            meter(tr("Ổ đĩa", "Disk"), tr("Còn \(SystemStats.bytes(s.diskFree))", "\(SystemStats.bytes(s.diskFree)) free"), 1 - s.diskFree / s.diskTotal)
+            if let b = s.battery { meter(tr("Pin", "Battery"), tr("\(b)%\(s.charging ? ", cắm sạc" : "")", "\(b)%\(s.charging ? ", charging" : "")"), Double(b) / 100, warnLow: true) }
             HStack { Label("\(SystemStats.bytes(s.down))/s", systemImage: "arrow.down"); Spacer(); Label("\(SystemStats.bytes(s.up))/s", systemImage: "arrow.up") }.font(.system(size: 13)).monospacedDigit()
-            Button("Mở Giám sát hoạt động") { Apps.shared.open("/System/Applications/Utilities/Activity Monitor.app"); Popup.shared.close() }
+            Button(tr("Mở Giám sát hoạt động", "Open Activity Monitor")) { Apps.shared.open("/System/Applications/Utilities/Activity Monitor.app"); Popup.shared.close() }
         }.frame(width: 270)
     }
     private func meter(_ n: String, _ v: String, _ x: Double, warnLow: Bool = false) -> some View {
@@ -335,14 +337,14 @@ struct FocusPanel: Seen {
                     Circle().trim(from: 0, to: f.active ? 1 - f.progress : 1).stroke(.tint, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 2) {
                         Text(VN.clock(f.left)).font(.system(size: 38, weight: .semibold)).monospacedDigit()
-                        Text(f.done ? "Xong phiên, nghỉ một chút nhé" : f.paused != nil ? "Đang tạm dừng" : f.active ? "Còn lại" : "Sẵn sàng").font(.system(size: 12)).foregroundStyle(Theme.dim).multilineTextAlignment(.center).frame(width: 110)
+                        Text(f.done ? tr("Xong phiên, nghỉ một chút nhé", "Session done, take a short break") : f.paused != nil ? tr("Đang tạm dừng", "Paused") : f.active ? tr("Còn lại", "Time left") : tr("Sẵn sàng", "Ready")).font(.system(size: 12)).foregroundStyle(Theme.dim).multilineTextAlignment(.center).frame(width: 110)
                     }
                 }.frame(width: 170, height: 170)
             }
             if !f.active { SwiftUI.Picker("", selection: Binding(get: { st.config.focusMinutes }, set: { st.config.focusMinutes = $0; f.done = false })) { ForEach([5, 15, 25, 50, 90], id: \.self) { Text("\($0)p").tag($0) } }.pickerStyle(.segmented).labelsHidden() }
             HStack {
-                Button(f.end != nil ? "Tạm dừng" : f.paused != nil ? "Tiếp tục" : "Bắt đầu") { f.toggle() }.buttonStyle(.borderedProminent).foregroundStyle(st.theme.tint == nil ? .white : st.theme.onAccent)
-                if f.active { Button("Dừng hẳn") { f.stop() } }
+                Button(f.end != nil ? tr("Tạm dừng", "Pause") : f.paused != nil ? tr("Tiếp tục", "Resume") : tr("Bắt đầu", "Start")) { f.toggle() }.buttonStyle(.borderedProminent).foregroundStyle(st.theme.tint == nil ? .white : st.theme.onAccent)
+                if f.active { Button(tr("Dừng hẳn", "Stop")) { f.stop() } }
             }.controlSize(.large)
         }.frame(width: 240)
     }
@@ -353,16 +355,16 @@ struct ClipPanel: Seen {
     var seen: some View {
         let c = Clipboard.shared
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text("Bảng nhớ tạm").font(.system(size: 15, weight: .semibold)); Spacer(); if !c.clips.isEmpty { Button("Xoá hết") { c.clips = [] }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) } }
+            HStack { Text(tr("Bảng nhớ tạm", "Clipboard")).font(.system(size: 15, weight: .semibold)); Spacer(); if !c.clips.isEmpty { Button(tr("Xoá hết", "Clear all")) { c.clips = [] }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) } }
             if c.clips.isEmpty {
-                Text(Clipboard.denied ? "macOS đang chặn Dock Studio đọc bảng nhớ tạm. Bật lại trong Cài đặt hệ thống, mục Quyền riêng tư." : "Chép một đoạn chữ, nó sẽ hiện ở đây. Dock Studio chỉ giữ trong bộ nhớ, thoát là mất.")
+                Text(Clipboard.denied ? tr("macOS đang chặn Moshi Dock đọc bảng nhớ tạm. Bật lại trong Cài đặt hệ thống, mục Quyền riêng tư.", "macOS is blocking Moshi Dock from the clipboard. Turn it back on in System Settings, Privacy.") : tr("Chép một đoạn chữ, nó sẽ hiện ở đây. Moshi Dock chỉ giữ trong bộ nhớ, thoát là mất.", "Copy some text and it shows here. Moshi Dock keeps it in memory only, so quitting clears it."))
                     .font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             } else {
                 ScrollView { VStack(spacing: 2) { ForEach(c.clips) { x in
                     Button { c.copy(x); copied = x.id; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { Popup.shared.close() } } label: {
                         HStack(alignment: .top) {
                             Text(x.text.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines)).font(.system(size: 13)).lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(copied == x.id ? "Đã chép" : VN.time(x.date)).font(.system(size: 11)).foregroundStyle(Theme.dim)
+                            Text(copied == x.id ? tr("Đã chép", "Copied") : VN.time(x.date)).font(.system(size: 11)).foregroundStyle(Theme.dim)
                         }
                     }.buttonStyle(Ghost(pad: 8))
                 } } }.frame(height: min(320, Double(c.clips.count) * 48)).padding(.horizontal, -8)
@@ -378,9 +380,9 @@ struct FolderPanel: Seen {
     var seen: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack { Text(Apps.shared.name(path)).font(.system(size: 15, weight: .semibold)); Spacer()
-                Button("Mở Finder") { NSWorkspace.shared.open(URL(fileURLWithPath: path)); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
-            if failed { Text("Dock Studio chưa được phép đọc thư mục này.").font(.system(size: 13)).foregroundStyle(Theme.dim); Button("Mở phần quyền riêng tư") { openPrivacy("FilesAndFolders") } }
-            else if files.isEmpty { Text("Thư mục đang trống.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
+                Button(tr("Mở Finder", "Open Finder")) { NSWorkspace.shared.open(URL(fileURLWithPath: path)); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
+            if failed { Text(tr("Moshi Dock chưa được phép đọc thư mục này.", "Moshi Dock may not read this folder yet.")).font(.system(size: 13)).foregroundStyle(Theme.dim); Button(tr("Mở phần quyền riêng tư", "Open Privacy settings")) { openPrivacy("FilesAndFolders") } }
+            else if files.isEmpty { Text(tr("Thư mục đang trống.", "This folder is empty.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(82), spacing: 6), count: 4), alignment: .leading, spacing: 6) {
                 ForEach(files, id: \.url) { f in
                     Button { NSWorkspace.shared.open(f.url); Popup.shared.close() } label: {
@@ -419,7 +421,7 @@ struct WorkspacePanel: Seen {
     var seen: some View {
         let st = Store.shared
         VStack(alignment: .leading, spacing: 4) {
-            Text("Không gian").font(.system(size: 15, weight: .semibold)).padding(.bottom, 4)
+            Text(tr("Không gian", "Spaces")).font(.system(size: 15, weight: .semibold)).padding(.bottom, 4)
             ForEach(Array(st.config.workspaces.enumerated()), id: \.element.id) { i, w in
                 Button { st.config.current = w.id; Popup.shared.close() } label: {
                     HStack(spacing: 10) {
@@ -431,7 +433,7 @@ struct WorkspacePanel: Seen {
                 }.buttonStyle(Ghost(pad: 8))
             }
             Divider().padding(.vertical, 4)
-            Button { Popup.shared.close(); AppDelegate.shared.openSettings(.workspaces) } label: { HStack(spacing: 10) { Image(systemName: "slider.horizontal.3").frame(width: 22); Text("Sửa không gian").font(.system(size: 13)); Spacer() } }.buttonStyle(Ghost(pad: 8))
+            Button { Popup.shared.close(); AppDelegate.shared.openSettings(.workspaces) } label: { HStack(spacing: 10) { Image(systemName: "slider.horizontal.3").frame(width: 22); Text(tr("Sửa không gian", "Edit spaces")).font(.system(size: 13)); Spacer() } }.buttonStyle(Ghost(pad: 8))
         }.frame(width: 250)
     }
 }
