@@ -7,21 +7,25 @@ enum ThemeID: String, Codable, CaseIterable, Identifiable {
     case riso, troixanh, deodem, dongho, catgiay, banve, thaibinh, hanoidem
     case saigon, caurong, hue, dalat, dienbien, saigonmua
     case ben, beca, thaonguyen, suongmai, giangsinh, daytoc, quang, kinhtrong
+    case khunglong, khonggian, phoco, donglua, cyberpunk, deche
+    case laclong, trongdong, giong, aulac, haibatrung, bachdang, thanglong, champa, quangtrung, trieunguyen
     var id: String { rawValue }
     init(from decoder: Decoder) throws { self = ThemeID(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .kinh }
 }
 
 /// Nhóm giao diện theo chủ đề, dùng chung cho Cài đặt và menu chuột phải.
 enum ThemeGroup: String, CaseIterable, Identifiable {
-    case diadiem, thiennhien, giay, doithuong, trochoi, chatlieu, nen
+    case diadiem, lichsu, thiennhien, giay, doithuong, trochoi, thegioi, chatlieu, nen
     var id: String { rawValue }
     var title: String {
         switch self {
         case .diadiem: tr("Địa điểm", "Places")
+        case .lichsu: tr("Lịch sử Việt Nam", "Vietnamese history")
         case .thiennhien: tr("Thiên nhiên và lễ", "Nature and holidays")
         case .giay: tr("Tranh và giấy", "Prints and paper")
         case .doithuong: tr("Đời thường", "Everyday")
         case .trochoi: tr("Trò chơi", "Games")
+        case .thegioi: tr("Pixel và thế giới khác", "Pixel and other worlds")
         case .chatlieu: tr("Chất liệu", "Materials")
         case .nen: tr("Nền đơn giản", "Plain")
         }
@@ -29,7 +33,7 @@ enum ThemeGroup: String, CaseIterable, Identifiable {
     var ids: [ThemeID] { base + Mural.plates.filter { $0.group == self }.map(\.theme.id) }
     private var base: [ThemeID] {
         switch self {
-        case .thiennhien, .giay: []
+        case .thiennhien, .giay, .thegioi, .lichsu: []
         case .diadiem: [.hanoi, .sapa] + Mural.cities
         case .doithuong: [.caphe, .tau, .tet]
         case .trochoi: Mural.games
@@ -73,6 +77,7 @@ struct Theme {
         switch id {
         case .caphe: Color(hex: 0xB04F22); case .gachbong: Color(hex: 0xB9482E);
         case .tet: .clear
+        case .trieunguyen: Color(hex: 0xFFD96A)
         default: accent }
     }
     /// Nền rối mắt thì lót thẻ dưới biểu tượng đầu dock và thùng rác.

@@ -30,22 +30,6 @@ extension Ink {
 enum Pixel {
     static let u = 1.6
 
-    static func hero(_ n: Int, _ step: Int) -> Dots {
-        let legs = step == 0 ? ["..pp.pp...", "..oo.oo..."] : [".pp...pp..", ".oo...oo.."], bodies: [[String]] = [
-            ["...hhhh.f.", "..hHHHHhf.", "..hHHHHh..", "..hkskkk..", "..hssss...", "..bbbbb..w", ".lbbgbbs.w", ".lLbbbbs.w", ".llbbbb..y"],
-            ["....hh....", "...hhhh...", "..hhHhhh..", ".hhhhhhhh.", "..sskssk..", "..ssssss.g", "..bbbbb.gw", ".sbbgbbs.y", "..bbbbbb.y"],
-            ["...hhhh...", "..hhhhhh..", "..hhsssh..", "..hskssk..", "..hssss...", "..bbbbb.y.", ".sbbbbbs.y", ".qbbgbb..y", "..bbbbb.y."],
-            ["..h....h..", "..hhhhhh..", "..hHHHHh..", "..hskssk..", "...ssss...", "..bbbbb..w", ".sbbgbbsww", "..bbbbb.ww", "..bbbbb..y"],
-        ]
-        let pal: [[Character: UInt32]] = [
-            ["h": 0x8FA2B8, "H": 0xDCE6F0, "f": 0xE8443A, "b": 0x3F7FE0, "g": 0xFFD23F, "w": 0xEAF2FA, "y": 0xA8682E, "l": 0xC9A24A, "L": 0xFFE58A],
-            ["h": 0x7A3FC4, "H": 0xFFD23F, "b": 0x9A5BE8, "g": 0x5FF0E0, "w": 0xC8FFFA, "y": 0x9A6232],
-            ["h": 0x2F9A4A, "b": 0x55C060, "g": 0xFFD23F, "y": 0xB87838, "q": 0x8A5628],
-            ["h": 0xD8683A, "H": 0xF2A65A, "b": 0xC8393A, "g": 0xFFD23F, "w": 0xC6D0DA, "y": 0x8A5628],
-        ]
-        var c = pal[n % 4]; c["s"] = 0xFFCF9E; c["k"] = 0x2A1E2E; c["p"] = 0x4A3A5E; c["o"] = 0x2A1E2E
-        return Dots(rows: bodies[n % 4] + legs, colors: c)
-    }
     static func slime(_ base: UInt32, _ dark: UInt32, _ light: UInt32, _ flat: Bool) -> Dots {
         let tall = ["....dddd....", "..ddggggdd..", ".dglggggggd.", ".dllgggggggd", "dglgkggkgggd", "dgggkggkgggd", "dggggggggggd", ".dddddddddd."], low = ["............", "............", "...dddddd...", ".ddggggggdd.", "dgllgggggggd", "dglgkggkgggd", "dggggggggggd", "dddddddddddd"]
         return Dots(rows: flat ? low : tall, colors: ["d": dark, "g": base, "l": light, "k": 0x1C1A24])
