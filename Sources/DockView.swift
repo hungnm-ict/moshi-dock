@@ -136,11 +136,7 @@ struct SlotView: Seen {
         case .sep:
             Rectangle().fill(theme.separator).frame(width: 1, height: state.height * 0.5).padding(.bottom, state.height * 0.25)
         case .workspace:
-            Image(systemName: Store.shared.ws.symbol).font(.system(size: slot.icon * 0.62 * 0.62, weight: .semibold))
-                .foregroundStyle((state.hovered == slot.id || theme.busy) ? theme.tile.ink : theme.ink)
-                .frame(width: slot.w - 6 * state.k, height: state.height - 16 * state.k)
-                .background(state.hovered == slot.id || theme.busy ? theme.tile.fill : .clear, in: RoundedRectangle(cornerRadius: theme.tileRadius * state.k, style: .continuous))
-                .padding(.bottom, 8 * state.k)
+            SpaceMark(symbol: Store.shared.ws.symbol, theme: theme, side: slot.icon * 0.8, isLit: state.hovered == slot.id || state.isSpaceOpen).padding(.bottom, bottomPad + slot.icon * 0.1)
         case .widget(let k):
             let q = state.k * Store.shared.config.iconSize / 46, a = Arranger.shared, held = a.kind == k, rim = RoundedRectangle(cornerRadius: theme.tileRadius * q * WidgetKind.snug, style: .continuous)
             WidgetTile(kind: k, theme: theme, k: q, span: Store.shared.ws.span(k), hovered: state.hovered == slot.id).opacity(held ? 0 : 1)
@@ -175,6 +171,19 @@ struct SlotView: Seen {
     private func badge(_ t: String) -> some View {
         Text(t).font(.system(size: 11 * state.k, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 5 * state.k)
             .frame(minWidth: 18 * state.k, minHeight: 18 * state.k).background(Color(hex: 0xE5372B), in: Capsule()).fixedSize().offset(x: 3, y: -2)
+    }
+}
+
+struct SpaceMark: Seen {
+    var symbol: String; var theme: Theme; var side: Double; var isLit: Bool
+    var seen: some View {
+        let shape = RoundedRectangle(cornerRadius: side * 0.26, style: .continuous), ink = theme.busy ? theme.tile.ink : theme.ink
+        Image(systemName: symbol).font(.system(size: side * 0.4, weight: .medium)).foregroundStyle(ink.opacity(isLit ? 1 : 0.86))
+            .frame(width: side, height: side)
+            .background { if theme.busy { shape.fill(theme.tile.fill) } }
+            .background(ink.opacity(isLit ? 0.13 : 0), in: shape)
+            .overlay { shape.strokeBorder(ink.opacity(isLit ? 0.2 : theme.busy ? 0.1 : 0), lineWidth: 0.8) }
+            .animation(.easeOut(duration: 0.16), value: isLit)
     }
 }
 

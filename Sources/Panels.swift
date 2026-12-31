@@ -14,7 +14,7 @@ final class FirstClickView<V: View>: NSHostingView<V> { override func acceptsFir
 final class Popup {
     static let shared = Popup()
     private(set) weak var owner: DockController?
-    private var kind: PopKind?
+    private(set) var kind: PopKind?
     private var panel: KeyPanel?
     private var anchor = 0.0
     var isOpen: Bool { panel != nil }

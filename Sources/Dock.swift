@@ -40,6 +40,7 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
     var petHover: String?
     var aloft: String?
     var quiet = false       // đang mở bảng hoặc trình đơn, không hiện nhãn
+    var isSpaceOpen = false
 }
 
 final class DockPanel: NSPanel {
@@ -178,7 +179,7 @@ final class DockController: NSObject {
     private func width(_ i: DockItem) -> Double {
         switch i {
         case .app, .folder, .trash: cfg.iconSize + 8
-        case .workspace: cfg.iconSize * 0.62 + 8
+        case .workspace: cfg.iconSize * 0.8 + 12
         case .sep: 15
         case .widget(let w): WidgetKind.width(Store.shared.ws.span(w)) * (cfg.iconSize / 46) + 6
         }
@@ -278,7 +279,7 @@ final class DockController: NSObject {
         if Pets.shared.game?.kind == .hide, dockRect.insetBy(dx: -20, dy: 0).union(dockRect.offsetBy(dx: 0, dy: 60 * state.k)).contains(p) { return }
         Pets.shared.unhold(); petUntil = 0; edgeReveal = false; wake()
     }
-    func sync() { let q = menuOpen || Popup.shared.owner === self; if state.quiet != q { state.quiet = q }; tune(); wake() }
+    func sync() { let q = menuOpen || Popup.shared.owner === self; if state.quiet != q { state.quiet = q }; let isOpen = Popup.shared.owner === self && Popup.shared.kind == .workspaces; if state.isSpaceOpen != isOpen { state.isSpaceOpen = isOpen }; tune(); wake() }
     func splash(_ id: String) { wake() }
     func launched(_ path: String) { launching["a:" + path] = CACurrentMediaTime(); splash("a:" + path) }
 
@@ -315,7 +316,8 @@ final class DockController: NSObject {
         let t = l.timestamp, dt = last == 0 ? 1 / 60 : min(0.4, t - last); last = t
         if frames > 1 { worst = max(worst, dt); if dt > 0.025 { slow += 1 } }
         var busy = false
-        let aT = cfg.magnifyOn && !Motion.reduced && inside && state.drag == nil && Arranger.shared.kind == nil && !menuOpen ? 1.0 : 0.0
+        let isOverIcon = slot(at: mouse.x).map { slot in if case .sep = slot.item { return true }; return slot.item.isIcon } ?? true
+        let aT = cfg.magnifyOn && !Motion.reduced && inside && isOverIcon && state.drag == nil && Arranger.shared.kind == nil && !menuOpen ? 1.0 : 0.0
         if amp < 0.02 && aT > 0 { mx = mouse.x }
         var moved = false
         if abs(amp - aT) > 0.002 { amp += (aT - amp) * (1 - exp(-dt * 15)); moved = true } else if amp != aT { amp = aT; moved = true }
