@@ -18,8 +18,10 @@ enum QuotaService: String, CaseIterable, Identifiable {
     /// Màu thanh: đậm hơn trên nền sáng, đỏ khi sắp cạn. Giao diện kính theo sáng tối của máy.
     func bar(_ v: Double, _ t: Theme) -> Color {
         if t.id == .tet { return Color(hex: v >= 90 ? 0xFFFFFF : self == .claude ? 0xFFD27A : 0xA9E6D4) }
-        let light = t.scheme.map { $0 == .light } ?? (NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua)
-        return v >= 90 ? Color(hex: light ? 0xD0342A : 0xFF5A4D) : light ? Color(hex: self == .claude ? 0xC85A30 : 0x16806F) : color
+        return bar(v, light: t.scheme.map { $0 == .light } ?? !Theme.isDark)
+    }
+    func bar(_ v: Double, light: Bool) -> Color {
+        v >= 90 ? Color(hex: light ? 0xD0342A : 0xFF5A4D) : light ? Color(hex: self == .claude ? 0xC85A30 : 0x16806F) : color
     }
     var tool: String { self == .claude ? "Claude Code" : "Codex" }
     var page: URL { URL(string: self == .claude ? "https://claude.ai/settings/usage" : "https://chatgpt.com/codex/settings/usage")! }
@@ -234,7 +236,7 @@ struct QuotaPanel: Seen {
             ForEach(QuotaService.allCases) { s in
                 let x = q[s]
                 VStack(alignment: .leading, spacing: 11) {
-                    HStack { Text(s.title).font(.system(size: 15, weight: .semibold)); Spacer(); Button(tr("Xem trên web", "View on the web")) { NSWorkspace.shared.open(s.page); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
+                    HStack { Text(s.title).font(.system(size: 13, weight: .semibold)); Spacer(); Button(tr("Xem trên web", "View on the web")) { NSWorkspace.shared.open(s.page); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
                     if x.windows.isEmpty { empty(s, x.kind) } else { ForEach(x.windows) { row($0, s) } }
                 }
                 if s != QuotaService.allCases.last { Divider() }
@@ -250,7 +252,7 @@ struct QuotaPanel: Seen {
             let old = w.stale(t.date), v = old ? 0 : w.used
             VStack(spacing: 5) {
                 HStack { Text(w.name).font(.system(size: 13, weight: .medium)); Spacer(); Text(old ? tr("Vừa làm mới", "Just reset") : tr("Đã dùng \(Int(v.rounded()))%", "\(Int(v.rounded()))% used")).font(.system(size: 12.5)).monospacedDigit() }
-                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(.primary.opacity(0.14)); if v > 0 { Capsule().fill(s.bar(v, Store.shared.theme)).frame(width: max(6, g.size.width * v / 100)) } } }.frame(height: 6)
+                GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(.primary.opacity(0.14)); if v > 0 { Capsule().fill(s.bar(v, light: !Theme.isDark)).frame(width: max(6, g.size.width * v / 100)) } } }.frame(height: 6)
                 if !old { Text(w.resets.map { tr("Làm mới \(day($0, t.date)), còn \(Quota.left($0, t.date))", "Resets \(day($0, t.date)), in \(Quota.left($0, t.date))") } ?? (w.raw.isEmpty ? "" : tr("Làm mới: \(w.raw)", "Resets: \(w.raw)"))).font(.system(size: 11.5)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity, alignment: .leading) }
             }
         }

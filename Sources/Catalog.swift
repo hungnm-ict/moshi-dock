@@ -49,15 +49,16 @@ struct Theme {
     var tileRadius = 13.0
     var scheme: ColorScheme? = .dark
     var panel: Color? = nil      // nền bảng mở ra
-    var panelAccent: Color? = nil
-    var onAccent = Color.black
     var live = false             // có hoạt cảnh chạy liên tục, 60 hình mỗi giây
 
-    var tint: Color? { id == .kinh ? nil : panelAccent ?? accent }
-    /// Chữ phụ trong bảng: màu cố định vì kính làm chìm kiểu .secondary trên nền đặc.
-    static var dim: Color {
-        let t = Store.shared.theme
-        return t.panel == nil ? .secondary : t.id == .sonmai ? Color(hex: 0xD3AE74) : t.scheme == .light ? .black.opacity(0.62) : .white.opacity(0.72)
+    static var isDark: Bool { NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+    static var onTint: Color { isDark ? .black : .white }
+    static var dim: Color { .secondary }
+    var tint: Color? {
+        guard id != .kinh, let c = NSColor(accent).usingColorSpace(.sRGB) else { return nil }
+        let isGrey = c.saturationComponent < 0.1
+        let saturation = isGrey ? c.saturationComponent : Self.isDark ? min(c.saturationComponent, 0.75) : max(c.saturationComponent, 0.65)
+        return Color(hue: c.hueComponent, saturation: saturation, brightness: Self.isDark ? max(c.brightnessComponent, 0.88) : min(c.brightnessComponent, 0.62))
     }
 
     /// Màu nhấn dùng trên thẻ tiện ích, nơi nền có thể khác hẳn nền dock.
@@ -71,7 +72,7 @@ struct Theme {
     var busy: Bool { [.sonmai, .gachbong, .khoivuong, .longdat, .anhhung].contains(id) }
 
     /// Biểu tượng thời tiết nhiều màu có mây trắng, chìm trên bảng sáng.
-    static var skyMode: SymbolRenderingMode { Store.shared.theme.scheme == .light ? .monochrome : .multicolor }
+    static var skyMode: SymbolRenderingMode { isDark ? .multicolor : .monochrome }
 
     func look(_ k: WidgetKind) -> TileLook {
         switch id {
@@ -86,9 +87,9 @@ struct Theme {
 
     static let list: [Theme] = [
         Theme(id: .kinh, names: ("Kính", "Glass"), notes: ("Kính của macOS, theo sáng tối của máy", "macOS glass, follows your Mac's light and dark"), ink: .primary, accent: .accentColor, separator: .primary.opacity(0.2),
-              tile: TileLook(fill: .primary.opacity(0.055), ink: .primary, sub: .secondary, line: .clear), radius: 26, tileRadius: 15, scheme: nil, onAccent: .white),
+              tile: TileLook(fill: .primary.opacity(0.055), ink: .primary, sub: .secondary, line: .clear), radius: 26, tileRadius: 15, scheme: nil),
         Theme(id: .suong, names: ("Sương mờ", "Frost"), notes: ("Kính trắng đục như ô cửa mùa lạnh", "Milky glass, like a window in winter"), ink: h(0x2B3942), accent: h(0x2F7F97), separator: h(0x2B3942, 0.22),
-              tile: t(0xFFFFFF, 0.42, 0x22303A, 0x4F606A, 0xFFFFFF, 0.55), radius: 26, tileRadius: 15, scheme: .light, panel: h(0xEEF3F5, 0.94), onAccent: .white),
+              tile: t(0xFFFFFF, 0.42, 0x22303A, 0x4F606A, 0xFFFFFF, 0.55), radius: 26, tileRadius: 15, scheme: .light, panel: h(0xEEF3F5, 0.94)),
         Theme(id: .muc, names: ("Mực", "Ink"), notes: ("Đen đặc, phẳng, ít chi tiết nhất", "Solid black, flat, the least detail"), ink: h(0xF1F1EE), accent: h(0xFF6A4D), separator: .white.opacity(0.16),
               tile: t(0xFFFFFF, 0.065, 0xF1F1EE, 0xA2A3A6), radius: 20, tileRadius: 10, panel: h(0x0D0E10, 0.9)),
         Theme(id: .gachbong, names: ("Gạch bông", "Cement tiles"), notes: ("Nền gạch bông nhà cũ Sài Gòn", "Patterned floor of an old Saigon house"), ink: h(0xF7EBD3), accent: h(0xF2B544), separator: h(0xF7EBD3, 0.7),
@@ -103,16 +104,16 @@ struct Theme {
         Theme(id: .caphe, names: ("Cà phê sáng", "Morning coffee"), notes: ("Quầy gỗ, ly phin bốc khói và mèo ngủ", "Wooden counter, steaming phin and a sleeping cat"), scene: true, ink: h(0xF7E8CF), accent: h(0xFFC069), separator: h(0x2A170D, 0.6),
               tile: t(0xEFDDBE, 0.88, 0x3A2415, 0x6E5038, 0x6B4526, 0.2), radius: 12, tileRadius: 7, panel: h(0x3B2416, 0.96), live: true),
         Theme(id: .tet, names: ("Tết", "Tết"), notes: ("Đào nở, cánh hoa bay, tiện ích là bao lì xì", "Peach blossom, drifting petals, lucky money widgets"), scene: true, ink: h(0x7A1A1A), accent: h(0xC8241F), separator: h(0x7A1A1A, 0.3),
-              tile: t(0xC2231E, 0.9, 0xFFF0C4, 0xFFDCA4, 0xF2C14E, 0.4), radius: 18, tileRadius: 10, scheme: .light, panel: h(0xFBEADF, 0.97), onAccent: .white, live: true),
+              tile: t(0xC2231E, 0.9, 0xFFF0C4, 0xFFDCA4, 0xF2C14E, 0.4), radius: 18, tileRadius: 10, scheme: .light, panel: h(0xFBEADF, 0.97), live: true),
         Theme(id: .phienda, names: ("Phiến đá", "Honed stone"), notes: ("Đá mài mịn một màu, chỉ có dải sáng nhẹ", "Smooth stone in one tone with a soft light"), ink: h(0x35322E), accent: h(0xB4502E), separator: h(0x35322E, 0.16),
-              tile: t(0xFFFFFF, 0.4, 0x2E2C29, 0x6A655D, 0xFFFFFF, 0.5), radius: 20, tileRadius: 12, scheme: .light, panel: h(0xEDEAE4, 0.97), onAccent: .white),
+              tile: t(0xFFFFFF, 0.4, 0x2E2C29, 0x6A655D, 0xFFFFFF, 0.5), radius: 20, tileRadius: 12, scheme: .light, panel: h(0xEDEAE4, 0.97)),
         Theme(id: .dan, names: ("Nhôm phẳng", "Aluminium"), notes: ("Nhôm mờ phẳng, một vạch sáng khi có nhạc", "Flat matte metal, one thin light while music plays"), ink: h(0x2B2D30), accent: h(0xE0691A), separator: .black.opacity(0.13),
-              tile: t(0xFFFFFF, 0.42, 0x25272A, 0x5E6266, 0xFFFFFF, 0.5), radius: 18, tileRadius: 11, scheme: .light, panel: h(0xEAEBED, 0.97), panelAccent: h(0xC25510), onAccent: .white),
+              tile: t(0xFFFFFF, 0.42, 0x25272A, 0x5E6266, 0xFFFFFF, 0.5), radius: 18, tileRadius: 11, scheme: .light, panel: h(0xEAEBED, 0.97)),
         Theme(id: .khay, names: ("Gỗ óc chó", "Walnut"), notes: ("Một tấm gỗ liền, vân mờ, phủ dầu", "One solid oiled plank with a faint grain"), ink: h(0xF7E8D3), accent: h(0xF0AE6A), separator: h(0xF7E8D3, 0.16),
               tile: t(0x25140B, 0.3, 0xFAEEDD, 0xDCC3A6, 0xFFE8CC, 0.08), radius: 18, tileRadius: 11, panel: h(0x3A2418, 0.96)),
         Theme(id: .thanchi, names: ("Bút chì", "Pencil"), notes: ("Phác bằng bút chì, rê chuột thì icon có màu", "A pencil sketch, icons gain colour under the mouse"), scene: true, ink: h(0x3B3936), accent: h(0xD98E1C), separator: h(0x3B3936, 0.28),
-              tile: t(0xFFFEFA, 0.78, 0x2E2C2A, 0x6B6760, 0x4A4742, 0.42), radius: 14, tileRadius: 8, scheme: .light, panel: h(0xFAF7F0, 0.97), panelAccent: h(0xA86508), onAccent: .white),
-        Theme(id: .bacgiang, names: ("Bắc Giang", "Bac Giang"), notes: ("Mùa vải Lục Ngạn, chùa Vĩnh Nghiêm, xe chở vải", "Lychee season, Vinh Nghiem Pagoda, loaded motorbikes"), scene: true, ink: h(0xF9FBEC), accent: h(0xFFB29A), separator: .white.opacity(0.32),
+              tile: t(0xFFFEFA, 0.78, 0x2E2C2A, 0x6B6760, 0x4A4742, 0.42), radius: 14, tileRadius: 8, scheme: .light, panel: h(0xFAF7F0, 0.97)),
+        Theme(id: .bacgiang, names: ("Bắc Giang", "Bac Giang"), notes: ("Vải thiều Lục Ngạn, mì Chũ, thuyền quan họ, cáp treo Tây Yên Tử", "Luc Ngan lychees, Chu noodles, quan ho singers, Tay Yen Tu cable car"), scene: true, ink: h(0xF9FBEC), accent: h(0xFFB29A), separator: .white.opacity(0.32),
               tile: t(0x173C22, 0.5, 0xF9FBEC, 0xD7E6CB, 0xFFFFFF, 0.1), radius: 18, tileRadius: 11, panel: h(0x24502F, 0.96), live: true),
         Theme(id: .tokyo, names: ("Tokyo", "Tokyo"), notes: ("Phú Sĩ, tháp Tokyo, hoa anh đào và tàu cao tốc", "Fuji, Tokyo Tower, cherry blossom and a bullet train"), scene: true, ink: h(0xFFF2F6), accent: h(0xFFA9C2), separator: .white.opacity(0.26),
               tile: t(0x1A1A40, 0.5, 0xFFF2F6, 0xD9CFE8, 0xFFFFFF, 0.1), radius: 18, tileRadius: 11, panel: h(0x2A2856, 0.96), live: true),

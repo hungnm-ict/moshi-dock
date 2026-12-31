@@ -60,6 +60,15 @@ extension Stage {
 
     private func bacgiang() {
         for i in 0..<4 { let W = (150 + 120 * hash(i, 2)) * k; fog(W, 0.05, top - (14 + 18 * hash(i, 4)) * k, (3 + 3 * hash(i, 1)) * k, hash(i)) { x in 0.4 * min(1, max(0, min(x, self.w - x) - self.radius) / W) } }
+        let peak = X(Mural.peak)
+        for n in 0..<4 {
+            let color: UInt32 = [0xE5483A, 0xF5B83D, 0x3E7FD0, 0x35A37A][n], l = art("gondola\(n)", Mural.gondolaFrame, peak, top, 0.8) { Mural.gondola($0, color) }
+            sampled(l, "position", 34, off: Double(n) / 4, 24) { let p = Mural.cablePoint($0); return CGPoint(x: peak + p.x * self.k, y: self.top + (p.y + 1) * self.k) }
+            loop(l, "opacity", 34, off: Double(n) / 4, times: [0, 0.05, 0.95, 1], [0, 1, 1, 0])
+        }
+        let boat = art("quanho", Mural.quanhoFrame, 0, top - 2.4 * k, 0.86) { Mural.quanho($0) }
+        sampled(boat, "position.x", 64, off: 0.1, 40) { peak + (-6 + 52 * sin($0 * 2 * .pi)) * self.k }
+        sampled(boat, "transform.rotation.z", 4.2, off: 0.2, 12) { 0.022 * sin($0 * 2 * .pi) }
         guard !small else { return }
         for n in 0..<3 {
             let shirt: UInt32 = [0xF2EDE2, 0xE8705A, 0x6FA8D8][n], z = 0.98, l = art("moto\(n)", Mural.motoFrame, 0, top, z) { Mural.lycheeMoto($0, shirt) }
@@ -83,8 +92,8 @@ extension Stage {
 
     private func singapore() {
         let R = 21.0, y = top - 27 * k, x = X(0.85)
-        let l = sprite("flyer", scaled(CGRect(x: -R - 3, y: -R - 3, width: R * 2 + 6, height: R * 2 + 6), k), x, y) { g, _ in g.withCGContext { c in c.scaleBy(x: self.k, y: self.k); Mural.wheel(Ink(c: c), R, 0xF4FAFA, 0xDCE8EA, [0x4FA0B8, 0xE8F4F6], 28) } }
-        loop(l, "transform.rotation.z", 150, [0, 2 * Double.pi])
+        let l = sprite("flyer", scaled(CGRect(x: -R - 3, y: -R - 3, width: R * 2 + 6, height: R * 2 + 6), k), x, y) { g, _ in g.withCGContext { c in c.scaleBy(x: self.k, y: self.k); Mural.flyer(Ink(c: c)) } }
+        loop(l, "transform.rotation.z", 26, [0, 2 * Double.pi])
         band(0)
         ripples(70, 0xE8FBFA, 0.2, 4)
         let mx = X(0.71) + 6.4 * k, my = top - 24 * k
@@ -96,8 +105,8 @@ extension Stage {
     }
 
     private func london() {
-        let R = 24.0, l = sprite("eye", scaled(CGRect(x: -R - 3, y: -R - 3, width: R * 2 + 6, height: R * 2 + 6), k), X(0.335), top - 30 * k) { g, _ in g.withCGContext { c in c.scaleBy(x: self.k, y: self.k); Mural.wheel(Ink(c: c), R, 0xFFFFFF, 0xDCE6EC, [0xCFE4F0, 0x8FB4CC], 32) } }
-        loop(l, "transform.rotation.z", 180, [0, 2 * Double.pi])
+        let R = 24.0, l = sprite("eye", scaled(CGRect(x: -R - 3, y: -R - 3, width: R * 2 + 6, height: R * 2 + 6), k), X(0.335), top - 30 * k) { g, _ in g.withCGContext { c in c.scaleBy(x: self.k, y: self.k); Mural.eye(Ink(c: c)) } }
+        loop(l, "transform.rotation.z", 32, [0, 2 * Double.pi])
         band(0); ripples(70, 0xF0F5F8, 0.2, 4)
         for i in 0..<5 { let W = (170 + 130 * hash(i, 2)) * k; fog(W, 0.05, top - (6 + 22 * hash(i, 4)) * k, (3 + 3 * hash(i, 1)) * k, hash(i, 9)) { x in 0.42 * min(1, max(0, min(x, self.w - x) - self.radius) / W) } }
         guard !small else { return }

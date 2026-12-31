@@ -67,6 +67,17 @@ enum SceneSheet {
         let c = CGContext(data: &px, width: W, height: T, bitsPerComponent: 8, bytesPerRow: W * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
         try? NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
+    @MainActor static func low(_ path: String) {
+        let w = 1400.0, h = 79.0, tall = Scene.head + h, ids = ThemeID.allCases
+        let v = VStack(spacing: 6) { ForEach(ids) { id in
+            let th = Theme.all[id]!, floor = Stage(StageSpec(theme: id, radius: th.radius, width: w, height: h, scale: 1, rate: 30), cars: 5).floor
+            let bar = Snap(ZStack { Scene(theme: th, w: w, h: h, k: 1, still: true); if let c = floor?.contents { Image(decorative: c as! CGImage, scale: 2) } }.frame(width: w, height: tall), 1).cgImage!
+            let alpha = NSBitmapImageRep(cgImage: bar).colorAt(x: Int(w / 2), y: Int(Scene.head + h / 2))?.alphaComponent ?? 0, isGlass = id == .kinh || id == .suong
+            let _ = print(alpha > 0.9 || isGlass ? "OK" : "TRỐNG", id.rawValue, alpha)
+            Image(decorative: bar, scale: 1).frame(width: w, height: h, alignment: .bottom).clipped()
+        } }.padding(10).background(Color(hex: 0x7896AA))
+        if let c = Snap(v, 1).cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
+    }
     @MainActor static func panel(_ path: String) {
         let v = HStack(alignment: .top, spacing: 20) { PetPanel().padding(18).background(Color(hex: 0xF4F6F7), in: RoundedRectangle(cornerRadius: 22)); PetPanel(adopting: true).padding(18).background(Color(hex: 0x26282C), in: RoundedRectangle(cornerRadius: 22)).environment(\.colorScheme, .dark) }.padding(14).background(Color(hex: 0x7896AA))
         let r = Snap(v, 2); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }

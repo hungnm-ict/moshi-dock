@@ -146,6 +146,7 @@ struct Pen {
     let w: Double, h: Double, k: Double, t: Double
     let cars: Int
     let shape: DockShape
+    static let floor = 9
     var part: Int?
     func on(_ n: Int) -> Bool { part == nil || part == n }
     var live: Bool { part == nil }

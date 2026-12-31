@@ -190,8 +190,16 @@ private final class FarWindow: NSWindow {
         case "pet": size = NSSize(width: 336, height: 560); if Pets.shared.list.isEmpty { for kind in PetKind.allCases.prefix(3) { Pets.shared.adopt(kind) } }; view = AnyView(PetPanel().padding(16).frame(maxHeight: .infinity, alignment: .top))
         default: view = AnyView(SettingsView(nav: nav))
         }
-        let w = FarWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false), c = NSHostingController(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
-        w.contentViewController = c; w.setContentSize(size); w.setFrameOrigin(NSPoint(x: 200, y: 200)); w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1); w.ignoresMouseEvents = true; w.orderBack(nil); RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+        let w: NSWindow, under = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        if what == "spaces" || what.hasPrefix("panel-") {
+            let kind = WidgetKind(rawValue: String(what.dropFirst(6))).map { PopKind.widget($0) } ?? .workspaces, made = Popup.make(kind) { if $0.width > 10 { size = $0 } }
+            w = made.0; w.level = under; w.setFrameOrigin(NSPoint(x: 200, y: 200)); w.setContentSize(size); w.orderBack(nil)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4)); w.setContentSize(size)
+        } else {
+            w = FarWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+            w.contentViewController = NSHostingController(rootView: view.background(Color(nsColor: .windowBackgroundColor))); w.setContentSize(size)
+        }
+        w.setFrameOrigin(NSPoint(x: 200, y: 200)); w.level = under; w.ignoresMouseEvents = true; w.orderBack(nil); RunLoop.main.run(until: Date().addingTimeInterval(1.2)); if w is KeyPanel { w.setContentSize(size) }
         var isDone = false
         Task { @MainActor in
             defer { isDone = true }

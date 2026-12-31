@@ -8,6 +8,7 @@ import SwiftUI
         if let i = a.firstIndex(of: "--guard"), a.count > i + 1, let p = pid_t(a[i + 1]) { SystemDock.runGuard(p) }
         if let i = a.firstIndex(of: "--scene-sheet") { MainActor.assumeIsolated { SceneSheet.write(a[i + 1], Double(a[i + 2])!, a[(i + 3)...].compactMap(ThemeID.init)) }; return }
         if let i = a.firstIndex(of: "--stage-sheet") { MainActor.assumeIsolated { SceneSheet.stage(a[i + 1], a[i + 3].split(separator: ",").compactMap { Double($0) }, ThemeID(rawValue: a[i + 2])!) }; return }
+        if let i = a.firstIndex(of: "--low-sheet") { MainActor.assumeIsolated { SceneSheet.low(a[i + 1]) }; return }
         if let i = a.firstIndex(of: "--pet-panel") { MainActor.assumeIsolated { SceneSheet.panel(a[i + 1]) }; return }
         if let i = a.firstIndex(of: "--tile-sheet") { MainActor.assumeIsolated { TileSheet.write(a[i + 1], ThemeID(rawValue: a[i + 2])!) }; return }
         if let i = a.firstIndex(of: "--window-sheet") { MainActor.assumeIsolated { TileSheet.window(a[i + 1], a[i + 2], a.contains("dark")) }; return }

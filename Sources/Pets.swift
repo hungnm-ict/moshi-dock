@@ -335,7 +335,7 @@ struct PetPanel: Seen {
                     PetPortrait(kind: d.kind, pose: p.mood[d.id] == tr("Đang ngủ", "Sleeping") ? .sleep : p.mood[d.id] == tr("Thích lắm", "Loves it") ? .happy : .sit, young: 1 - d.growth, live: true, size: 128).padding(.bottom, 8)
                 }.frame(height: 160).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 HStack(alignment: .firstTextBaseline) {
-                    TextField(tr("Tên", "Name"), text: Binding(get: { d.name }, set: { p.rename(d.id, $0) })).textFieldStyle(.plain).font(.system(size: 20, weight: .semibold)).accessibilityLabel(tr("Tên thú", "Pet name"))
+                    TextField(tr("Tên", "Name"), text: Binding(get: { d.name }, set: { p.rename(d.id, $0) })).textFieldStyle(.plain).font(.system(size: 16, weight: .semibold)).accessibilityLabel(tr("Tên thú", "Pet name"))
                     Spacer(); Text(p.mood[d.id] ?? "").font(.system(size: 13)).foregroundStyle(Theme.dim)
                 }
                 Text(tr("\(d.kind.title), \(d.stage.lowercased()), ngày thứ \(d.days)", "\(d.kind.title), \(d.stage.lowercased()), day \(d.days)")).font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.top, -10)
@@ -366,7 +366,7 @@ struct PetPanel: Seen {
                     }
                 }
             } else {
-                HStack { Text(tr("Nhận nuôi", "Adopt")).font(.system(size: 17, weight: .semibold)); Spacer(); if !p.list.isEmpty { Button(tr("Quay lại", "Back")) { adopting = false }.buttonStyle(Ghost(pad: 5)).font(.system(size: 13)) } }
+                HStack { Text(tr("Nhận nuôi", "Adopt")).font(.system(size: 14, weight: .semibold)); Spacer(); if !p.list.isEmpty { Button(tr("Quay lại", "Back")) { adopting = false }.buttonStyle(Ghost(pad: 5)).font(.system(size: 13)) } }
                 LazyVGrid(columns: [GridItem(.fixed(146), spacing: 10), GridItem(.fixed(146))], spacing: 10) { ForEach(PetKind.allCases) { k in
                     Button { p.adopt(k); adopting = false } label: { VStack(spacing: 2) { PetPortrait(kind: k, size: 70); Text(k.title).font(.system(size: 13, weight: .medium)) }.frame(width: 146, height: 102) }.buttonStyle(Ghost(pad: 0)).background(Color(hex: 0xDCE8E2, 0.22), in: RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityLabel(tr("Nhận nuôi \(k.title)", "Adopt \(k.title)")) } }
                 Text(tr("Nuôi được tối đa ba con. Thú không bao giờ chết, chỉ đói và buồn.", "You can keep up to three. Pets never die, they only get hungry and sad.")).font(.system(size: 12.5)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
@@ -380,6 +380,6 @@ struct PetPanel: Seen {
         HStack(spacing: 10) { Text(t).font(.system(size: 13)).frame(width: 86, alignment: .leading); GeometryReader { q in ZStack(alignment: .leading) { Capsule().fill(.primary.opacity(0.12)); Capsule().fill(Color(hex: c)).frame(width: max(8, q.size.width * v / 100)) } }.frame(height: 8).animation(.snappy, value: v) }.accessibilityElement(children: .ignore).accessibilityLabel(t).accessibilityValue(tr("\(Int(v)) phần trăm", "\(Int(v)) percent"))
     }
     private func act(_ t: String, _ s: String, on: Bool = false, _ f: @escaping () -> Void) -> some View {
-        Button(action: f) { VStack(spacing: 5) { Image(systemName: s).font(.system(size: 17)).frame(height: 20); Text(t).font(.system(size: 11.5)).lineLimit(1) }.frame(maxWidth: .infinity) }.buttonStyle(Ghost(pad: 8)).background(.primary.opacity(on ? 0.18 : 0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        Button(action: f) { VStack(spacing: 5) { Image(systemName: s).font(.system(size: 14)).frame(height: 18); Text(t).font(.system(size: 11.5)).lineLimit(1) }.frame(maxWidth: .infinity) }.buttonStyle(Ghost(pad: 8)).background(.primary.opacity(on ? 0.18 : 0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

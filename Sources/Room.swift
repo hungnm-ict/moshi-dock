@@ -20,7 +20,7 @@ final class Room {
     private let only = ProcessInfo.processInfo.environment["DOCK_ROOM_PID"].flatMap { pid_t($0) }        // lúc thử chỉ đụng cửa sổ thử
 
     /// Cảnh nhô lên trên mép dock bao nhiêu điểm, đo từ hình xuất ở cỡ 46.
-    static let skyline: [ThemeID: Double] = [.caphe: 53, .hanoi: 63, .sapa: 42, .tau: 50, .tet: 47, .thanchi: 55, .bacgiang: 48, .tokyo: 62, .singapore: 50, .london: 62, .thuonghai: 63,
+    static let skyline: [ThemeID: Double] = [.caphe: 53, .hanoi: 63, .sapa: 42, .tau: 50, .tet: 47, .thanchi: 55, .bacgiang: 62, .tokyo: 62, .singapore: 50, .london: 62, .thuonghai: 63,
         .hamquy: 58, .luuday: 62, .anhhung: 63, .longdat: 48, .khoivuong: 62]
     /// Khoảng từ mép trên dock tới đáy cửa sổ.
     static func gap(_ mode: RoomMode, _ theme: Theme, _ k: Double, pets: Double, rise: Rise = .auto) -> Double {

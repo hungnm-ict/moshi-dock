@@ -26,20 +26,30 @@ final class Popup {
     func show(_ k: PopKind, _ c: DockController, _ s: Slot, key: Bool = true) {
         close()
         kind = k; owner = c; anchor = c.panel.frame.minX + s.x + s.w / 2
+        let (p, size) = Self.make(k) { [weak self] size in self?.fit(size) }
+        panel = p; fit(size); p.alphaValue = Motion.reduced ? 1 : 0
+        if key { p.makeKeyAndOrderFront(nil) } else { p.orderFrontRegardless() }; c.sync()
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.14; p.animator().alphaValue = 1 }
+    }
+    static func make(_ k: PopKind, _ onSize: @escaping (CGSize) -> Void) -> (KeyPanel, CGSize) {
         let p = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = .popUpMenu; p.isReleasedWhenClosed = false
+        p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = true; p.level = .popUpMenu; p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]; p.hidesOnDeactivate = false; p.animationBehavior = .none
         p.title = "Moshi Dock"
-        let h = FirstClickView(rootView: PopFrame(kind: k, theme: Store.shared.theme) { [weak self] size in self?.fit(size) })
-        h.loose(); p.contentView = h; panel = p
-        fit(h.fittingSize)
-        if key { p.makeKeyAndOrderFront(nil) } else { p.orderFrontRegardless() }; c.sync()
+        let glass = NSVisualEffectView(); glass.material = .popover; glass.blendingMode = .behindWindow; glass.state = .active; glass.maskImage = corners(PopFrame.radius)
+        let h = FirstClickView(rootView: PopFrame(kind: k, theme: Store.shared.theme, onSize: onSize))
+        h.loose(); let size = h.fittingSize; p.contentView = glass; h.frame = glass.bounds; h.autoresizingMask = [.width, .height]; glass.addSubview(h)
+        return (p, size)
+    }
+    private static func corners(_ r: Double) -> NSImage {
+        let n = r * 2 + 1, i = NSImage(size: NSSize(width: n, height: n), flipped: false) { NSColor.black.setFill(); NSBezierPath(roundedRect: $0, xRadius: r, yRadius: r).fill(); return true }
+        i.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r); i.resizingMode = .stretch; return i
     }
     private func fit(_ s: CGSize) {
         guard let p = panel, let o = owner, s.width > 10 else { return }
         let f = o.screen.frame
-        let x = (anchor - s.width / 2).clamped(f.minX + 4, f.maxX - s.width - 4)
-        p.setFrame(NSRect(x: x, y: o.panel.frame.minY + DockController.margin + o.state.height + 2, width: s.width, height: s.height), display: true)
+        let x = (anchor - s.width / 2).clamped(f.minX + 8, f.maxX - s.width - 8)
+        p.setFrame(NSRect(x: x, y: o.panel.frame.minY + DockController.margin + o.state.height + 12, width: s.width, height: s.height), display: true); p.invalidateShadow()
     }
     func close() {
         guard let p = panel else { return }
@@ -51,8 +61,8 @@ final class Popup {
 }
 
 struct PopFrame: Seen {
+    static let radius = 16.0
     var kind: PopKind; var theme: Theme; var onSize: (CGSize) -> Void
-    @State private var up = false
     var seen: some View {
         Group {
             switch kind {
@@ -71,19 +81,11 @@ struct PopFrame: Seen {
             case .workspaces: WorkspacePanel()
             }
         }
-        .padding(18)
+        .padding(kind == .workspaces ? 7 : 16)
         .tint(theme.tint)
-        .background { if let b = backing { RoundedRectangle(cornerRadius: 24, style: .continuous).fill(b) } }
-        .glass(24)
-        .scaleEffect(up ? 1 : 0.94, anchor: .bottom).opacity(up ? 1 : 0)
-        .padding(12)
         .fixedSize()
         .sized { onSize($0) }
-        .environment(\.colorScheme, theme.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light))
-        .onAppear { withAnimation(.spring(duration: 0.24, bounce: 0.12)) { up = true } }
-    }
-    private var backing: Color? {
-        theme.panel
+        .overlay { RoundedRectangle(cornerRadius: Self.radius).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
     }
 }
 
@@ -104,9 +106,9 @@ struct MusicPanel: Seen {
         let m = Music.shared
         VStack(spacing: 14) {
             Button { m.reveal(); Popup.shared.close() } label: { HStack(spacing: 14) {
-                ArtView(size: 84, radius: 12)
+                ArtView(size: 68, radius: 10)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(m.hasTrack ? m.title : tr("Chưa phát nhạc", "Nothing playing")).font(.system(size: 16, weight: .semibold)).lineLimit(2)
+                    Text(m.hasTrack ? m.title : tr("Chưa phát nhạc", "Nothing playing")).font(.system(size: 14, weight: .semibold)).lineLimit(2)
                     Text(m.hasTrack ? m.artist : tr("Mở Spotify, YouTube, SoundCloud… rồi phát một bài.", "Open Spotify, YouTube, SoundCloud… and play a song.")).font(.system(size: 13)).foregroundStyle(Theme.dim).lineLimit(2)
                     if m.hasTrack, let s = m.source, s.name != m.artist { Text(s.name).font(.system(size: 11)).foregroundStyle(Theme.dim).padding(.top, 2) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -129,12 +131,12 @@ struct MusicPanel: Seen {
                 }
             }
             HStack(spacing: 10) {
-                btn("backward.end.fill", 16, tr("Bài trước", "Previous track")) { m.command("previous track") }
-                btn(m.playing ? "pause.fill" : "play.fill", 24, m.playing ? tr("Tạm dừng", "Pause") : tr("Phát", "Play")) { m.command("playpause") }
-                btn("forward.end.fill", 16, tr("Bài tiếp", "Next track")) { m.command("next track") }
+                btn("backward.end.fill", 13, tr("Bài trước", "Previous track")) { m.command("previous track") }
+                btn(m.playing ? "pause.fill" : "play.fill", 19, m.playing ? tr("Tạm dừng", "Pause") : tr("Phát", "Play")) { m.command("playpause") }
+                btn("forward.end.fill", 13, tr("Bài tiếp", "Next track")) { m.command("next track") }
             }.frame(maxWidth: .infinity)
                 .overlay(alignment: .trailing) {
-                    if m.hasTrack && m.hasLyrics { btn("quote.bubble\(showLyrics ? ".fill" : "")", 15, tr("Lời bài hát", "Lyrics")) { showLyrics.toggle(); if showLyrics { m.loadLyrics() } } }
+                    if m.hasTrack && m.hasLyrics { btn("quote.bubble\(showLyrics ? ".fill" : "")", 13, tr("Lời bài hát", "Lyrics")) { showLyrics.toggle(); if showLyrics { m.loadLyrics() } } }
                 }
             if m.hasTrack && !m.allowed {
                 Button(m.hasLyrics ? tr("Cho phép Moshi Dock điều khiển \(m.source?.name ?? "trình phát")", "Allow Moshi Dock to control \(m.source?.name ?? "the player")") : tr("Cho phép đọc tên bài từ \(m.source?.app ?? "trình phát")", "Allow reading the song title from \(m.source?.app ?? "the player")")) { Script.permission(m.source!.id, ask: true) { s in if s == 0 { m.refresh() } else { openPrivacy("Automation") } } }.controlSize(.large)
@@ -159,7 +161,7 @@ struct LyricsView: Seen {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(m.lyrics) { l in
-                            Text(l.text).font(.system(size: 16, weight: .semibold)).opacity(l.id == cur ? 1 : 0.4).id(l.id)
+                            Text(l.text).font(.system(size: 14, weight: .semibold)).opacity(l.id == cur ? 1 : 0.4).id(l.id)
                                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { m.seek(l.t) }
                         }
                     }.padding(.vertical, 70)
@@ -178,11 +180,11 @@ struct CalendarPanel: Seen {
         let today = Date(), base = cal.date(byAdding: .month, value: shift, to: cal.dateInterval(of: .month, for: today)!.start)!
         let c = cal.dateComponents([.month, .year], from: base), lead = (cal.component(.weekday, from: base) + 5) % 7
         let n = cal.range(of: .day, in: .month, for: base)!.count
-        let onDay = Store.shared.theme.tint == nil ? Color.black : Store.shared.theme.onAccent
+        let onDay = Store.shared.theme.tint == nil ? Color.white : Theme.onTint
         let a = Agenda.shared, lt = Agenda.lunarDay(today), td = cal.dateComponents([.day, .month, .weekday], from: today)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(tr("\(VN.weekdayLong(td.weekday!)), \(td.day!) tháng \(td.month!)", "\(VN.weekdayLong(td.weekday!)), \(td.day!) \(VN.monthLong(td.month!))")).font(.system(size: 18, weight: .semibold))
+                Text(tr("\(VN.weekdayLong(td.weekday!)), \(td.day!) tháng \(td.month!)", "\(VN.weekdayLong(td.weekday!)), \(td.day!) \(VN.monthLong(td.month!))")).font(.system(size: 15, weight: .semibold))
                 Text(tr("Âm lịch: \(lt.day) tháng \(lt.month)\(lt.leap ? " nhuận" : "")\(Agenda.lunarNote(today).map { ", " + $0 } ?? "")", "Lunar date: day \(lt.day), month \(lt.month)\(lt.leap ? " (leap)" : "")\(Agenda.lunarNote(today).map { ", " + $0 } ?? "")")).font(.system(size: 13)).foregroundStyle(Theme.dim)
             }
             HStack {
@@ -201,7 +203,7 @@ struct CalendarPanel: Seen {
                             Text("\(d)").font(.system(size: 13.5, weight: now ? .bold : .medium)).monospacedDigit()
                             Text(isTet ? tr("Tết", "Tết") : l.day == 1 ? "\(l.day)/\(l.month)" : "\(l.day)").font(.system(size: 9.5, weight: isMarked ? .bold : .regular)).foregroundStyle(now ? AnyShapeStyle(onDay.opacity(0.75)) : isTet ? AnyShapeStyle(Color(hex: 0xE5484D)) : isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(Theme.dim))
                         }.foregroundStyle(now ? AnyShapeStyle(onDay) : AnyShapeStyle(.primary)).frame(width: 38, height: 32).help(Agenda.lunarNote(date) ?? "")
-                            .background { if now { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Store.shared.theme.tint ?? Color(hex: 0xFFD08A)) } }
+                            .background { if now { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Store.shared.theme.tint ?? Color.accentColor) } }
                     } else { Color.clear.frame(width: 38, height: 32) }
                 }
             }
@@ -233,18 +235,18 @@ struct ClockPanel: Seen {
             let s = Calendar.current.component(.second, from: t.date)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(VN.time(t.date)).font(.system(size: 44, weight: .semibold))
-                    Text(String(format: "%02d", s)).font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.dim)
+                    Text(VN.time(t.date)).font(.system(size: 36, weight: .medium))
+                    Text(String(format: "%02d", s)).font(.system(size: 16)).foregroundStyle(Theme.dim)
                 }.monospacedDigit()
                 ForEach(st.config.worldClocks, id: \.self) { z in
                     let tz = TimeZone(identifier: z) ?? .current, dh = Double(tz.secondsFromGMT(for: t.date) - TimeZone.current.secondsFromGMT(for: t.date)) / 3600
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(Self.name(z)).font(.system(size: 14, weight: .medium))
+                            Text(Self.name(z)).font(.system(size: 13, weight: .medium))
                             Text(dh == 0 ? tr("Cùng giờ", "Same time") : tr("\(dh > 0 ? "Sớm hơn" : "Chậm hơn") \(abs(dh).formatted(.number.locale(Locale(identifier: "vi_VN")))) giờ", "\(abs(dh).formatted(.number.locale(Locale(identifier: "en_GB")))) h \(dh > 0 ? "ahead" : "behind")")).font(.system(size: 11.5)).foregroundStyle(Theme.dim)
                         }
                         Spacer()
-                        Text(Self.time(t.date, tz)).font(.system(size: 18, weight: .medium)).monospacedDigit()
+                        Text(Self.time(t.date, tz)).font(.system(size: 15)).monospacedDigit()
                         Button { st.config.worldClocks.removeAll { $0 == z } } label: { Image(systemName: "minus.circle").foregroundStyle(Theme.dim) }.buttonStyle(Ghost(pad: 3)).accessibilityLabel(tr("Bỏ \(Self.name(z))", "Remove \(Self.name(z))"))
                     }
                 }
@@ -266,12 +268,12 @@ struct WeatherPanel: Seen {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Button { editing.toggle(); focus = editing } label: { HStack(spacing: 4) { Text(Store.shared.config.city.name).font(.system(size: 14, weight: .semibold)).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)) } }.buttonStyle(Ghost(pad: 4)).padding(.leading, -4)
-                    Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--").font(.system(size: 46, weight: .semibold)).monospacedDigit()
+                    Button { editing.toggle(); focus = editing } label: { HStack(spacing: 4) { Text(Store.shared.config.city.name).font(.system(size: 13, weight: .semibold)).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)) } }.buttonStyle(Ghost(pad: 4)).padding(.leading, -4)
+                    Text(w.temp.map { "\(Int($0.rounded()))°" } ?? "--").font(.system(size: 36, weight: .medium)).monospacedDigit()
                     Text(w.failed ? tr("Không tải được thời tiết. Moshi Dock sẽ thử lại.", "Could not load the weather. Moshi Dock will try again.") : tr("\(Weather.text(w.code)), cảm giác \(Int(w.feels.rounded()))°", "\(Weather.text(w.code)), feels like \(Int(w.feels.rounded()))°")).font(.system(size: 13)).foregroundStyle(Theme.dim)
                 }
                 Spacer()
-                Image(systemName: Weather.symbol(w.code, w.night)).symbolRenderingMode(Theme.skyMode).font(.system(size: 44)).padding(.top, 8)
+                Image(systemName: Weather.symbol(w.code, w.night)).symbolRenderingMode(Theme.skyMode).font(.system(size: 32)).padding(.top, 8)
             }
             if editing {
                 TextField(tr("Tìm thành phố", "Find a city"), text: $q).textFieldStyle(.roundedBorder).focused($focus).onSubmit { Weather.search(q) { found = $0; searched = true } }
@@ -281,7 +283,7 @@ struct WeatherPanel: Seen {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 16) { ForEach(w.hours) { h in VStack(spacing: 6) {
                     Text(h.label).font(.system(size: 11.5)).foregroundStyle(Theme.dim)
-                    Image(systemName: Weather.symbol(h.code, h.night)).symbolRenderingMode(Theme.skyMode).font(.system(size: 16)).frame(height: 20)
+                    Image(systemName: Weather.symbol(h.code, h.night)).symbolRenderingMode(Theme.skyMode).font(.system(size: 14)).frame(height: 18)
                     Text("\(Int(h.temp.rounded()))°").font(.system(size: 13, weight: .medium)).monospacedDigit() } } }
             }
             Divider()
@@ -290,7 +292,7 @@ struct WeatherPanel: Seen {
                 HStack(spacing: 8) {
                     Text(d.label).font(.system(size: 13, weight: .medium)).frame(width: 62, alignment: .leading)
                     Image(systemName: Weather.symbol(d.code, false)).symbolRenderingMode(Theme.skyMode).frame(width: 24)
-                    Text(d.rain >= 20 ? "\(d.rain)%" : "").font(.system(size: 11)).foregroundStyle((Store.shared.theme.scheme == .light ? Color(hex: 0x1F6FA8) : Color(hex: 0x7CC4F5))).frame(width: 32)
+                    Text(d.rain >= 20 ? "\(d.rain)%" : "").font(.system(size: 11)).foregroundStyle(Color(hex: Theme.isDark ? 0x7CC4F5 : 0x1F6FA8)).frame(width: 32)
                     Text("\(Int(d.lo.rounded()))°").foregroundStyle(Theme.dim).frame(width: 28, alignment: .trailing)
                     GeometryReader { g in Capsule().fill(.primary.opacity(0.14)); Capsule().fill(.tint).frame(width: max(6, g.size.width * (d.hi - d.lo) / (hi - lo))).offset(x: g.size.width * (d.lo - lo) / (hi - lo)) }.frame(height: 5)
                     Text("\(Int(d.hi.rounded()))°").frame(width: 28, alignment: .trailing)
@@ -305,7 +307,7 @@ struct SystemPanel: Seen {
     var seen: some View {
         let s = SystemStats.shared
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) { Text("CPU").font(.system(size: 14, weight: .semibold)); Spacer(); Text("\(Int(s.cpu * 100))%").font(.system(size: 22, weight: .semibold)).monospacedDigit() }
+            HStack(alignment: .firstTextBaseline) { Text("CPU").font(.system(size: 13, weight: .semibold)); Spacer(); Text("\(Int(s.cpu * 100))%").font(.system(size: 17, weight: .medium)).monospacedDigit() }
             Canvas { g, z in
                 var p = Path(); let n = s.history.count, dx = z.width / Double(n - 1)
                 for (i, v) in s.history.enumerated() { let q = CGPoint(x: Double(i) * dx, y: z.height - 2 - v * (z.height - 4)); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }
@@ -333,17 +335,17 @@ struct FocusPanel: Seen {
         VStack(spacing: 16) {
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                 ZStack {
-                    Circle().stroke(.primary.opacity(0.13), lineWidth: 9)
-                    Circle().trim(from: 0, to: f.active ? 1 - f.progress : 1).stroke(.tint, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Circle().stroke(.primary.opacity(0.13), lineWidth: 6)
+                    Circle().trim(from: 0, to: f.active ? 1 - f.progress : 1).stroke(.tint, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 2) {
-                        Text(VN.clock(f.left)).font(.system(size: 38, weight: .semibold)).monospacedDigit()
+                        Text(VN.clock(f.left)).font(.system(size: 32, weight: .medium)).monospacedDigit()
                         Text(f.done ? tr("Xong phiên, nghỉ một chút nhé", "Session done, take a short break") : f.paused != nil ? tr("Đang tạm dừng", "Paused") : f.active ? tr("Còn lại", "Time left") : tr("Sẵn sàng", "Ready")).font(.system(size: 12)).foregroundStyle(Theme.dim).multilineTextAlignment(.center).frame(width: 110)
                     }
-                }.frame(width: 170, height: 170)
+                }.frame(width: 150, height: 150)
             }
             if !f.active { SwiftUI.Picker("", selection: Binding(get: { st.config.focusMinutes }, set: { st.config.focusMinutes = $0; f.done = false })) { ForEach([5, 15, 25, 50, 90], id: \.self) { Text("\($0)p").tag($0) } }.pickerStyle(.segmented).labelsHidden() }
             HStack {
-                Button(f.end != nil ? tr("Tạm dừng", "Pause") : f.paused != nil ? tr("Tiếp tục", "Resume") : tr("Bắt đầu", "Start")) { f.toggle() }.buttonStyle(.borderedProminent).foregroundStyle(st.theme.tint == nil ? .white : st.theme.onAccent)
+                Button(f.end != nil ? tr("Tạm dừng", "Pause") : f.paused != nil ? tr("Tiếp tục", "Resume") : tr("Bắt đầu", "Start")) { f.toggle() }.buttonStyle(.borderedProminent).foregroundStyle(st.theme.tint == nil ? .white : Theme.onTint)
                 if f.active { Button(tr("Dừng hẳn", "Stop")) { f.stop() } }
             }.controlSize(.large)
         }.frame(width: 240)
@@ -355,7 +357,7 @@ struct ClipPanel: Seen {
     var seen: some View {
         let c = Clipboard.shared
         VStack(alignment: .leading, spacing: 8) {
-            HStack { Text(tr("Bảng nhớ tạm", "Clipboard")).font(.system(size: 15, weight: .semibold)); Spacer(); if !c.clips.isEmpty { Button(tr("Xoá hết", "Clear all")) { c.clips = [] }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) } }
+            HStack { Text(tr("Bảng nhớ tạm", "Clipboard")).font(.system(size: 13, weight: .semibold)); Spacer(); if !c.clips.isEmpty { Button(tr("Xoá hết", "Clear all")) { c.clips = [] }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) } }
             if c.clips.isEmpty {
                 Text(Clipboard.denied ? tr("macOS đang chặn Moshi Dock đọc bảng nhớ tạm. Bật lại trong Cài đặt hệ thống, mục Quyền riêng tư.", "macOS is blocking Moshi Dock from the clipboard. Turn it back on in System Settings, Privacy.") : tr("Chép một đoạn chữ, nó sẽ hiện ở đây. Moshi Dock chỉ giữ trong bộ nhớ, thoát là mất.", "Copy some text and it shows here. Moshi Dock keeps it in memory only, so quitting clears it."))
                     .font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
@@ -379,7 +381,7 @@ struct FolderPanel: Seen {
     @State private var failed = false
     var seen: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack { Text(Apps.shared.name(path)).font(.system(size: 15, weight: .semibold)); Spacer()
+            HStack { Text(Apps.shared.name(path)).font(.system(size: 13, weight: .semibold)); Spacer()
                 Button(tr("Mở Finder", "Open Finder")) { NSWorkspace.shared.open(URL(fileURLWithPath: path)); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
             if failed { Text(tr("Moshi Dock chưa được phép đọc thư mục này.", "Moshi Dock may not read this folder yet.")).font(.system(size: 13)).foregroundStyle(Theme.dim); Button(tr("Mở phần quyền riêng tư", "Open Privacy settings")) { openPrivacy("FilesAndFolders") } }
             else if files.isEmpty { Text(tr("Thư mục đang trống.", "This folder is empty.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
@@ -420,20 +422,21 @@ struct FileThumb: Seen {
 struct WorkspacePanel: Seen {
     var seen: some View {
         let st = Store.shared
-        VStack(alignment: .leading, spacing: 4) {
-            Text(tr("Không gian", "Spaces")).font(.system(size: 15, weight: .semibold)).padding(.bottom, 4)
+        VStack(alignment: .leading, spacing: 1) {
+            Text(tr("Không gian", "Spaces")).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.dim).padding(.horizontal, 7).padding(.top, 3).padding(.bottom, 4)
             ForEach(Array(st.config.workspaces.enumerated()), id: \.element.id) { i, w in
+                let isCurrent = w.id == st.config.current
                 Button { st.config.current = w.id; Popup.shared.close() } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: w.symbol).font(.system(size: 14, weight: .medium)).frame(width: 22)
-                        Text(w.name).font(.system(size: 14, weight: .medium)); Spacer(minLength: 20)
-                        if w.id == st.config.current { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.tint) }
-                        if i < 9 { Text("⌃⌥\(i + 1)").font(.system(size: 12)).foregroundStyle(Theme.dim) }
+                    HStack(spacing: 8) {
+                        Image(systemName: w.symbol).font(.system(size: 12)).foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).frame(width: 18)
+                        Text(w.name).font(.system(size: 13, weight: isCurrent ? .medium : .regular)); Spacer(minLength: 20)
+                        if isCurrent { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tint) }
+                        if i < 9 { Text("⌃⌥\(i + 1)").font(.system(size: 11)).foregroundStyle(.tertiary) }
                     }
-                }.buttonStyle(Ghost(pad: 8))
+                }.buttonStyle(Ghost(pad: 6))
             }
-            Divider().padding(.vertical, 4)
-            Button { Popup.shared.close(); AppDelegate.shared.openSettings(.workspaces) } label: { HStack(spacing: 10) { Image(systemName: "slider.horizontal.3").frame(width: 22); Text(tr("Sửa không gian", "Edit spaces")).font(.system(size: 13)); Spacer() } }.buttonStyle(Ghost(pad: 8))
-        }.frame(width: 250)
+            Divider().padding(.horizontal, 7).padding(.vertical, 4)
+            Button { Popup.shared.close(); AppDelegate.shared.openSettings(.workspaces) } label: { HStack(spacing: 8) { Image(systemName: "slider.horizontal.3").font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 18); Text(tr("Sửa không gian", "Edit spaces")).font(.system(size: 13)); Spacer() } }.buttonStyle(Ghost(pad: 6))
+        }.frame(width: 216)
     }
 }

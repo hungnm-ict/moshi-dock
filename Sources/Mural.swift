@@ -98,18 +98,6 @@ enum Mural {
         i.l(-half * 0.42, y - rise, half * 0.42, y - rise, edge, 0.8)
     }
 
-    static func lychee(_ i: Ink, _ x: Double, _ y: Double, _ r: Double, _ s: Int) {
-        i.at(x, y) {
-            i.v(ribbon([(pt(0, 1), r * 0.16), (pt(0.4, -r * 0.6), r * 0.1)]), [0x7A5A3E, 0x47321F])
-            i.f(oval(0, 0.6, r * 0.95, r * 0.13), 0x0F3018, 0.35)
-            for (n, c) in [UInt32(0x24592F), 0x357A39, 0x57A047].enumerated() { let e = Double(n) * 0.13
-                for j in 0..<13 { let a = Double(j) / 12 * .pi, q = r * (0.33 - e * 0.5); i.f(oval(cos(a) * r * (0.72 - e) - e * r * 0.3, -r * 0.42 - sin(a) * r * (0.55 - e * 0.4) - e * r * 0.55, q, q * 0.86), c) }
-                i.f(oval(-e * r * 0.3, -r * (0.62 + e * 0.6), r * (0.68 - e), r * (0.46 - e * 0.7)), c)
-            }
-            for j in 0..<Int(6 + r * 0.6) { let a = hash(j, s) * 2 * .pi, d = sqrt(hash(j, s + 30)), cx = cos(a) * d * r * 0.8, cy = -r * 0.62 + sin(a) * d * r * 0.4, z = 0.62 + r * 0.026
-                for (dx, dy) in [(0.0, 0.0), (1.1, 0.5), (-0.9, 0.7), (0.1, 1.4)] { i.f(oval(cx + dx * z, cy + dy * z, z * 0.82, z * 0.82), 0xC0282C); i.f(oval(cx + (dx - 0.25) * z, cy + (dy - 0.25) * z, z * 0.34, z * 0.34), 0xF58A72) } }
-        }
-    }
     static let pagodaFrame = CGRect(x: -52, y: -46, width: 104, height: 48)
     static func pagoda(_ i: Ink) {
         let tile: [UInt32] = [0xA8553A, 0x6E2F22], edge: UInt32 = 0xF0C987, wall: [UInt32] = [0xF2DFB6, 0xC9A873]
@@ -131,17 +119,10 @@ enum Mural {
         for j in 0..<26 { i.f(oval(-9.2 + (hash(j, 3) - 0.5) * 10.4, -15.2 - hash(j, 4) * 3.6 * (1 - pow(abs(hash(j, 3) - 0.5) * 2, 2)), 1.05, 1.05), [0xB92328, 0xD8393A, 0xE8604F][j % 3]) }
         for j in 0..<6 { i.f(oval(-13 + Double(j) * 1.6, -15.4 - hash(j, 9) * 2.4, 1.2, 0.5), 0x4F9A45) }
     }
-    static func bacgiangSky(_ i: Ink, _ L: Double) {
-        i.v(range(L, 50, 0.72), [0x8FB7B4, 0xB9D4C2]); i.v(range(L, 36, 1.25), [0x5F9A86, 0x8DBB8E]); i.v(range(L, 21, 2.0), [0x3F7F52, 0x6BA557])
-        for j in 0..<Int(L / 30) { let x = 40 + (L - 80) * (Double(j) + hash(j, 2) * 0.8) / Double(Int(L / 30)); lychee(i, x, 0.6 - 2.4 * hash(j, 6), (6.4 + 3 * hash(j, 3)) * taper(x, L), j) }
-        for (u, r, s) in [(0.07, 15.0, 41), (0.135, 18, 42), (0.40, 17, 43), (0.455, 14, 44), (0.63, 16, 45), (0.70, 19, 46), (0.86, 17, 47), (0.925, 14, 48)] { lychee(i, u * L, 1, r, s) }
-        i.at(L * 0.27, 1) { pagoda(i) }
-        i.at(L * 0.785, 1, 0.92) { Art.farm(i) }
-    }
     static func bacgiangGround(_ i: Ink, _ L: Double, _ H: Double) {
         i.v(i.r(0, 0, L, H), [0x5D9A4C, 0x3B7A40, 0x235433])
         for r in 0..<5 { let y = 9 + Double(r) * (H - 6) / 5, q = 4.4 + Double(r) * 0.9; var p = Path(); p.move(to: pt(0, y)); var x = 0.0; while x <= L { p.addLine(to: pt(x, y + 1.6 * sin(x * 0.012 + Double(r)))); x += 6 }; i.s(p, 0xD9B277, 1.1, 0.22)
-            x = hash(r, 1) * 14; while x < L { i.f(oval(x, y + 3.6 + 1.6 * sin(x * 0.012 + Double(r)), q * 1.15, q * 0.72), 0x1E4F2B, 0.3); i.f(oval(x - 0.6, y + 2.8 + 1.6 * sin(x * 0.012 + Double(r)), q, q * 0.6), 0x6CAE52, 0.3); x += q * 3 } }
+            x = hash(r, 1) * 14; while x < L { i.f(oval(x, y + 3.6 + 1.6 * sin(x * 0.012 + Double(r)), q * 1.15, q * 0.72), 0x1E4F2B, 0.3); let rise = 1.6 * sin(x * 0.012 + Double(r)); i.f(oval(x - 0.6, y + 2.8 + rise, q, q * 0.6), 0x6CAE52, 0.3); for z in [-0.45, 0.05, 0.5] { i.f(oval(x + z * q, y + 2.6 + 0.8 * abs(z) + rise, 0.95, 0.95), 0xE0453C, 0.6) }; x += q * 3 } }
     }
 
     static func tokyoTower(_ i: Ink) {
@@ -207,9 +188,14 @@ enum Mural {
         for j in 0..<9 { let a = 0.7 + Double(j) * 0.5; i.f(oval(-1.6 + cos(a) * 5.4, -25 - sin(a) * 5, 2.4, 2.6), j % 2 == 0 ? 0xE4EAE8 : 0xF7FAF9) }
         i.v(oval(-0.4, -25, 5.2, 5.4), c); i.f(poly([(2.4, -26.6), (6.6, -24.6), (5.8, -22.8), (2, -21.6)]), 0xEEF3F1); i.f(oval(2.2, -26.6, 0.7, 0.8), 0x3C4E54); i.f(poly([(3.6, -23.8), (6, -23.6), (3.8, -22.4)]), 0x58707A); i.f(oval(-3.4, -29.4, 1.3, 1.5), 0xE4EAE8)
     }
-    static let flyerFrame = CGRect(x: -23, y: -23, width: 46, height: 46)
+    static func flyer(_ i: Ink) { wheel(i, 21, 0xF4FAFA, 0xDCE8EA, [0x4FA0B8, 0xE8F4F6], 20) }
+    static func eye(_ i: Ink) { wheel(i, 24, 0xFFFFFF, 0xDCE6EC, [0xCFE4F0, 0x8FB4CC], 24) }
     static func wheel(_ i: Ink, _ R: Double, _ rim: UInt32, _ spoke: UInt32, _ cab: [UInt32], _ n: Int) {
-        i.s(oval(0, 0, R, R), rim, 1.1); i.s(oval(0, 0, R - 2.2, R - 2.2), rim, 0.5, 0.8); for j in 0..<n { let a = Double(j) / Double(n) * 2 * .pi; i.l(0, 0, cos(a) * R, sin(a) * R, spoke, 0.28, 0.8); i.f(oval(cos(a) * (R + 1.1), sin(a) * (R + 1.1), 1.35, 1.35), cab[j % cab.count]) }; i.f(oval(0, 0, 1.7, 1.7), rim)
+        i.s(oval(0, 0, R, R), rim, 1.1); i.s(oval(0, 0, R - 2.2, R - 2.2), rim, 0.5, 0.8)
+        let bright: [Int: UInt32] = [0: 0xE5483A, n / 4: 0xF5B83D, n / 2: 0x35A37A, n * 3 / 4: 0x3E7FD0]
+        for j in 0..<n { let a = Double(j) / Double(n) * 2 * .pi; i.l(0, 0, cos(a) * R, sin(a) * R, spoke, j % 4 == 0 ? 0.7 : 0.28, 0.85) }
+        for j in 0..<n { let a = Double(j) / Double(n) * 2 * .pi, q = bright[j] == nil ? 1.5 : 2.1; i.f(oval(cos(a) * (R + 1), sin(a) * (R + 1), q, q), bright[j] ?? cab[j % cab.count]) }
+        i.f(oval(0, 0, 1.7, 1.7), rim)
     }
     static func lotusMuseum(_ i: Ink) {
         for (a, l) in [(-1.25, 17.0), (-0.85, 20), (-0.42, 22), (0, 23), (0.42, 22), (0.85, 20), (1.25, 17)] { let x = sin(a) * l, y = -cos(a) * l * 0.9; i.v("M\(-2 + a * 3) 1 Q\(x * 0.4 - 3.4) \(y * 0.4) \(x - 1.6) \(y) L\(x + 1.6) \(y) Q\(x * 0.4 + 3.4) \(y * 0.4) \(2 + a * 3) 1 Z", [0xFFFFFF, 0xC2D0D2]); i.f(oval(x, y, 1.6, 0.7), 0x3F7C90) }
@@ -313,16 +299,19 @@ extension Pen {
             let isLondon = id == .london, u = isLondon ? 0.335 : 0.85
             g.withCGContext { c in
                 c.translateBy(x: (u * V - d) * k, y: top - (isLondon ? 30 : 27) * k); c.scaleBy(x: k, y: k)
-                if isLondon { Mural.wheel(Ink(c: c), 24, 0xFFFFFF, 0xDCE6EC, [0xCFE4F0, 0x8FB4CC], 32) } else { Mural.wheel(Ink(c: c), 21, 0xF4FAFA, 0xDCE8EA, [0x4FA0B8, 0xE8F4F6], 28) }
+                if isLondon { Mural.eye(Ink(c: c)) } else { Mural.flyer(Ink(c: c)) }
             }
         }
+        guard part != Pen.floor else { return }
         Art.wide(g, tag + "up", CGRect(x: d, y: -64, width: L, height: 67), -d * k, top, k, keep: small) { Mural.sky(id, $0, V) }
+        if live, id == .bacgiang { g.withCGContext { c in c.translateBy(x: (Mural.peak * V - d) * k, y: top); c.scaleBy(x: k, y: k); Mural.bacgiangStill(Ink(c: c)) } }
     }
 
     func thanchi() {
         let L = w / k, H = h / k, V = Mural.span(L), d = (V - L) * 0.62, tag = "thanchi\(Int(L))-\(Int(H))"
         inside { l in Art.wide(l, tag + "in", CGRect(x: d, y: 0, width: L, height: H), -d * k, top, k, keep: small) { Sketch.shade($0, V, H) } }
         rim(0x4A4742, 0.55, 0.9)
+        guard part != Pen.floor else { return }
         Art.wide(g, tag + "up", CGRect(x: d, y: -64, width: L, height: 67), -d * k, top, k, keep: small) { Sketch.scene($0, V) }
     }
 }

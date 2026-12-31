@@ -41,10 +41,14 @@ struct StageSpec: Equatable {
     func edge(_ x: Double, _ m: Double = 40) -> Double { min(1, max(0, min(x, w - x) - radius * 0.6) / (m * k)) }
     func scaled(_ f: CGRect, _ z: Double) -> CGRect { CGRect(x: f.minX * z, y: f.minY * z, width: f.width * z, height: f.height * z) }
 
-    func band(_ part: Int) {
+    static func needsFloor(_ id: ThemeID) -> Bool { id == .thanchi || Mural.ids.contains(id) }
+    private(set) lazy var floor: CALayer? = Stage.needsFloor(spec.theme) ? plate(Pen.floor) : nil
+
+    func band(_ part: Int) { into.addSublayer(plate(part)) }
+    private func plate(_ part: Int) -> CALayer {
         let w = w, h = h, k = k, th = Theme.all[spec.theme]!, shape = DockShape(radius: radius), l = CALayer()
         l.contents = Snap(Canvas { g, _ in Pen.framed(g, w, h, k) { Pen(g: $0, w: w, h: h, k: k, t: 0, cars: 0, shape: shape, part: part).draw(th) } }.frame(width: w, height: bot), 2).cgImage
-        l.anchorPoint = .zero; l.frame = root.bounds; into.addSublayer(l)
+        l.anchorPoint = .zero; l.frame = root.bounds; return l
     }
 
     @discardableResult func sprite(_ key: String, _ f: CGRect, _ x: Double, _ y: Double, frames n: Int = 1, every sec: Double = 1, off: Double = 0, _ paint: @escaping (GraphicsContext, Double) -> Void) -> CALayer {
@@ -309,7 +313,7 @@ final class StageView: NSView {
         if let s = stage, s.spec.theme == spec.theme, s.spec.height == spec.height, s.spec.scale == spec.scale, s.spec.rate == spec.rate {
             if s.spec != spec { later(0.35) } else if spec.theme == .tau, s.cars != cars { later(trainLeaves) } else { waiting?.cancel(); waiting = nil }
         } else { build() }
-        if let r = stage?.root { r.position = CGPoint(x: x, y: y); r.transform = CATransform3DMakeScale(width / max(1, stage!.spec.width), 1, 1) }
+        if let s = stage { for l in [s.root, s.floor].compactMap({ $0 }) { l.position = CGPoint(x: x, y: y); l.transform = CATransform3DMakeScale(width / max(1, s.spec.width), 1, 1) } }
         cut(spec, x, y, width, low)
         let isAwake = run && !low
         if isAwake != isRunning { time = now; isRunning = isAwake; tick() }
@@ -336,8 +340,9 @@ final class StageView: NSView {
         let old = stage, inRun = now.truncatingRemainder(dividingBy: Stage.trainPeriod) < Stage.trainRun
         let s = Stage(want.spec, cars: inRun && old?.spec.theme == .tau && want.spec.theme == .tau ? old!.cars : want.cars)
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        if let o = old?.root { s.root.position = o.position; s.root.transform = CATransform3DMakeScale(o.frame.width / max(1, s.spec.width), 1, 1) }
+        if let o = old?.root { for l in [s.root, s.floor].compactMap({ $0 }) { l.position = o.position; l.transform = CATransform3DMakeScale(o.frame.width / max(1, s.spec.width), 1, 1) } }
         stage = s; time = now; tick(); if crop.superlayer == nil { layer.addSublayer(crop) }; crop.addSublayer(s.root); old?.root.removeFromSuperlayer()
+        if let f = s.floor { layer.insertSublayer(f, below: crop) }; old?.floor?.removeFromSuperlayer()
         CATransaction.commit()
         if s.cars != want.cars, want.spec.theme == .tau { later(trainLeaves) }
     }
