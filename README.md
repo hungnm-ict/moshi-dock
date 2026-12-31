@@ -1,25 +1,111 @@
+<div align="center">
+
+<img src="docs/bia.jpg" alt="Moshi Dock với ba giao diện Hà Nội đêm, Tokyo và Cầu Rồng" width="100%">
+
 # Moshi Dock
 
-Bản dock riêng cho máy Mac của mình, sửa lại từ [Dock Studio](https://github.com/kiichingo/dock-studio) 1.2.1 của kiichingo.
+Dock thay thế cho Mac, có 62 giao diện, 11 tiện ích và 8 bạn thú nuôi.
 
-Khác bản gốc:
+**Tiếng Việt** · [English](README.en.md)
 
-- Cảnh động chạy bằng Core Animation, app không phải vẽ lại từng khung hình. Có nút tắt chuyển động trong Cài đặt.
-- 62 giao diện:
-  - Địa điểm: Hà Nội, Hà Nội đêm, Sa Pa, Đèo đêm, Bắc Giang, Thái Bình, Điện Biên Phủ, Huế, Cầu Rồng, Đà Lạt, Sài Gòn, Sài Gòn mưa, Tokyo, Singapore, London, Thượng Hải. Theme thành phố theo giờ thật và thời tiết thật ở nơi đó, tắt được trong Cài đặt.
-  - Lịch sử Việt Nam: Lạc Long Quân, Trống đồng, Thánh Gióng, Âu Lạc, Hai Bà Trưng, Bạch Đằng, Thăng Long, Chăm Pa, Quang Trung, Triều Nguyễn.
-  - Thiên nhiên và lễ: Trời xanh, Bến sông, Bể cá, Thảo nguyên, Sương mai, Áo len Giáng sinh.
-  - Tranh và giấy: Riso, Tranh Đông Hồ, Cắt giấy, Bản vẽ.
-  - Đời thường: Cà phê sáng, Tàu Thống Nhất, Tết.
-  - Trò chơi: Diablo, Path of Exile, Bit Heroes Quest, Terraria, Minecraft, Đế chế. Hình tự vẽ theo cảm hứng từ game, không lấy file nào của game.
-  - Pixel và thế giới khác: Khủng long, Không gian, Phố cổ pixel, Đồng lúa pixel, Cyberpunk.
-  - Chất liệu: Gạch bông, Sơn mài, Bút chì, Dây tóc.
-  - Nền đơn giản: Kính, Kính trong, Sương mờ, Mực, Phiến đá, Nhôm phẳng, Gỗ óc chó, Quầng sáng.
-- Chỉnh được cảnh nhô lên trên dock cao hay thấp, để không che app đang làm.
-- Tiếng Việt hoặc tiếng Anh, đổi trong Cài đặt. Có ô tìm trong Cài đặt.
-- Lịch và đồng hồ có ngày âm.
-- Bấm vào ô nhạc là mở app đang phát. Với trình duyệt thì mở đúng tab.
-- Không tự cập nhật. Chỉ chạy trên chip Apple, macOS 26 trở lên.
-- Tên, mã app và thư mục cài đặt riêng, nên không đụng tới Dock Studio nếu cài cả hai.
+![macOS 26 trở lên](https://img.shields.io/badge/macOS-26%2B-1f2a44)
+![Chip Apple](https://img.shields.io/badge/chip-Apple-1f2a44)
+![Swift](https://img.shields.io/badge/Swift-SwiftUI%20%2B%20AppKit-f05138)
 
-Dựng app: `./build.sh`, cần Xcode. Bản dựng nằm ở `~/Library/Caches/moshi-dock-build`.
+</div>
+
+Dự án này sửa lại từ [Dock Studio](https://github.com/kiichingo/dock-studio) 1.2.1 của **kiichingo**. Phần cảnh động được viết lại cho nhẹ máy, thêm nhiều cảnh mới và chỉnh theo gu riêng.
+
+## Địa điểm
+
+14 cảnh đi theo giờ và thời tiết thật ở nơi đó: London đang mưa đêm thì trên dock cũng mưa đêm. Tắt được trong Cài đặt.
+
+<img src="docs/dia-diem.jpg" alt="Hà Nội, Sa Pa sớm, Thái Bình, Huế, Đà Lạt, Sài Gòn mưa, London" width="100%">
+
+## Lịch sử Việt Nam
+
+<img src="docs/lich-su.jpg" alt="Lạc Long Quân, Thánh Gióng, Bạch Đằng, Chăm Pa, Quang Trung, Triều Nguyễn" width="100%">
+
+## Trò chơi
+
+<img src="docs/game.jpg" alt="Diablo, Path of Exile, Bit Heroes Quest, Terraria, Minecraft, Cyberpunk" width="100%">
+
+## Tranh, chất liệu và thiên nhiên
+
+<img src="docs/tranh.jpg" alt="Tranh Đông Hồ, Riso, Cắt giấy, Gạch bông, Bể cá, Áo len Giáng sinh" width="100%">
+
+## Đơn giản
+
+Dành cho lúc chỉ cần một thanh dock, không cần cảnh.
+
+<img src="docs/don-gian.jpg" alt="Sương mờ, Mực, Phiến đá, Gỗ óc chó, Sơn mài, Dây tóc" width="100%">
+
+<details>
+<summary><b>Danh sách đủ 62 giao diện</b></summary>
+
+| Nhóm | Giao diện |
+| --- | --- |
+| Địa điểm (16) | Hà Nội, Hà Nội đêm, Sa Pa sớm, Đèo đêm, Bắc Giang, Thái Bình, Điện Biên Phủ, Huế, Cầu Rồng, Đà Lạt, Sài Gòn, Sài Gòn mưa, Tokyo, Singapore, London, Thượng Hải |
+| Lịch sử Việt Nam (10) | Lạc Long Quân, Trống đồng, Thánh Gióng, Âu Lạc, Hai Bà Trưng, Bạch Đằng, Thăng Long, Chăm Pa, Quang Trung, Triều Nguyễn |
+| Thiên nhiên và lễ (6) | Trời xanh, Bến sông, Bể cá, Thảo nguyên, Sương mai, Áo len Giáng sinh |
+| Tranh và giấy (4) | Riso, Tranh Đông Hồ, Cắt giấy, Bản vẽ |
+| Đời thường (3) | Cà phê sáng, Tàu Thống Nhất, Tết |
+| Trò chơi (6) | Diablo, Path of Exile, Bit Heroes Quest, Terraria, Minecraft, Đế chế |
+| Pixel và thế giới khác (5) | Khủng long, Không gian, Phố cổ pixel, Đồng lúa pixel, Cyberpunk |
+| Chất liệu (4) | Gạch bông, Sơn mài, Bút chì, Dây tóc |
+| Nền đơn giản (8) | Kính, Kính trong, Sương mờ, Mực, Phiến đá, Nhôm phẳng, Gỗ óc chó, Quầng sáng |
+
+</details>
+
+## Tính năng
+
+- **11 tiện ích:** nhạc, lịch, đồng hồ, thời tiết, hệ thống, tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, thú nuôi, hạn mức AI. Lịch và đồng hồ có ngày âm.
+- **Không gian:** mỗi không gian có bộ app và tiện ích riêng, đổi bằng phím tắt.
+- **8 bạn thú:** mèo mướp, mèo tam thể, corgi, chó Phú Quốc, cáo, thỏ, capybara và vịt. Cho ăn, chơi cùng và bế lên được.
+- **Nhẹ máy:** cảnh chạy bằng Core Animation nên app không phải vẽ lại từng khung hình. Có nút tắt chuyển động.
+- **Không che app:** cho cảnh luôn nhô lên, tự hạ khi có cửa sổ ở dưới, hoặc bỏ cảnh chỉ giữ thanh dock.
+- **Hai ngôn ngữ:** tiếng Việt và tiếng Anh, đổi ngay trong Cài đặt.
+
+<p align="center">
+<img src="docs/giao-dien.jpg" alt="Cài đặt, mục Giao diện, nền tối" width="49%">
+<img src="docs/tien-ich.jpg" alt="Cài đặt, mục Tiện ích, nền sáng" width="49%">
+</p>
+
+## Tự build
+
+Cần máy Mac chip Apple, macOS 26 trở lên và Xcode.
+
+```sh
+git clone https://github.com/hungnm-ict/moshi-dock.git
+cd moshi-dock
+./build.sh
+open ~/Library/Caches/moshi-dock-build/"Moshi Dock.app"
+```
+
+Moshi Dock ẩn được Dock của macOS trong lúc chạy và trả lại như cũ khi thoát. App không tự cập nhật. Tên và thư mục cài đặt là riêng, nên máy có sẵn Dock Studio cũng không bị đụng tới.
+
+## Dữ liệu ra ngoài máy
+
+| Nơi | Gửi gì, để làm gì |
+| --- | --- |
+| Open-Meteo | Toạ độ thành phố, để lấy thời tiết |
+| LRCLIB | Tên bài và ca sĩ, khi mở lời bài hát |
+| YouTube, SoundCloud | Địa chỉ bài đang phát trên trình duyệt, để lấy tên kênh và ảnh bìa |
+| Spotify | Tải ảnh bìa đĩa |
+
+Tiện ích Hạn mức AI hỏi qua công cụ `claude` và `codex` có sẵn trên máy, chỉ khi bật tiện ích đó.
+
+## Trong repo có gì
+
+| Thư mục | Nội dung |
+| --- | --- |
+| `Sources/` | Toàn bộ code Swift |
+| `Assets/` | Hình thú, nhân vật và phím tắt ghi âm |
+| `tools/` | Script tách hình thú và tạo phím tắt |
+| `docs/` | Ảnh cho trang này |
+
+## Nguồn và bản quyền
+
+- App gốc là [Dock Studio](https://github.com/kiichingo/dock-studio) của kiichingo. Repo gốc không ghi giấy phép, nên quyền với phần code gốc vẫn thuộc về tác giả. Bản này được giữ ở dạng fork trên GitHub.
+- Hình thú và một số nhân vật lấy từ [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) của Microsoft, giấy phép MIT, xem [LICENSE.txt](Assets/fluent/LICENSE.txt).
+- Các giao diện game là hình tự vẽ theo cảm hứng từ game, không dùng file nào của game. Tên game thuộc về hãng làm ra nó, dự án này không liên quan tới họ.
