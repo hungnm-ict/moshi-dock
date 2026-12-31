@@ -182,22 +182,23 @@ extension Mural {
         i.at(3.6, -12.4, 1, rot: 0.3) { let fan = Path { p in p.move(to: pt(0, 0)); p.addArc(center: pt(0, 0), radius: 8.6, startAngle: .degrees(-100), endAngle: .degrees(20), clockwise: false); p.closeSubpath() }; i.f(fan, 0xF6E6B0); for j in 0..<7 { let a = (-100 + Double(j) * 20) * .pi / 180; i.l(0, 0, 8.6 * cos(a), 8.6 * sin(a), 0xC8352E, 0.45) } }
     }
     static func thaibinhSky(_ i: Ink, _ L: Double) {
-        let sea = L * 0.7
-        if Tone.air == nil { i.clip(i.r(sea - 20, -64, L, 64.4)) { i.glow(L * 0.866, 0, 56, 0xFFC888, 0.7); i.v(oval(L * 0.866, 0, 23, 23), [0xFFE9A8, 0xFF9A5E]) } }
+        let sea = L * 0.79
+        if Tone.air == nil { i.clip(i.r(sea - 10, -64, L, 64.4)) { i.glow(L * 0.893, 0, 50, 0xFFC888, 0.7); i.v(oval(L * 0.893, 0, 21, 21), [0xFFE9A8, 0xFF9A5E]) } }
+        for (u, H, s) in [(0.685, 34.0, 3), (0.703, 44, 8), (0.722, 38, 5), (0.741, 29, 11)] { i.at(L * u, 1) { Art.pineTall(i, H, s) } }
         for j in 0..<40 { let u = Double(j) / 39, x = 24 + u * (L * 0.46 - 24), e = min(1, u * 5) * min(1, (1 - u) * 6); Art.bush(i, x, 1, (6 + 6 * hash(j, 3)) * max(0.25, e), j, [0x5E8A5A, 0x7FA86E, 0xA8C88E]) }
         for (u, H, s) in [(0.055, 40.0, 3), (0.088, 48, 6), (0.232, 44, 8)] { Art.bamboo(i, u * L, H, s) }
         i.at(L * 0.155, 0.5, 1.02) { keo(i) }
         for j in 0..<Int(L * 0.36 / 12) { let x = 26 + Double(j) * 12 + 4 * hash(j, 1); if abs(x - L * 0.155) > 27 { ricePlant(i, x, 2, 0.85 + 0.3 * hash(j, 2), j) } }
         i.at(L * 0.292, 1.5, 0.95) { Art.planter(i, 0x7A4E9C) }; i.at(L * 0.327, 1.5, 0.95) { Art.planter(i, 0xC2505A) }
         for (n, c) in [0xE0402E as UInt32, 0xF2B53A, 0x3F9A4E, 0xF2E6C0, 0xB0408A, 0xE0402E, 0xF2B53A].enumerated() { i.at(L * 0.362 + Double(n) * 9.6, 1 + Double(n % 2) * 1.4, 0.96 + 0.16 * hash(n, 5)) { sedge(i, c, 25) } }
-        i.at(L * 0.459, 0.6, 1.08) { mat(i) }
-        i.at(L * 0.565, 0.4) { waterStage(i) }
-        i.at(L * 0.645, 1, 1.05) { cheo(i, 0xE8507A, 0x3FB06A) }; i.at(L * 0.672, 1, -1.05, 1.05) { cheo(i, 0x7A4EB8, 0xF2C04A) }
-        for (u, z) in [(0.755, 0.98), (0.952, 0.74)] { i.at(L * u, 0, z) { seaHut(i) } }
-        i.at(L * 0.83, 0.5) { i.f("M-15 -4 C-8 0 8 0 15 -5 L11 1 L-11 1 Z", 0x5A3426); i.s("M-15 -4 C-8 0 8 0 15 -5", 0xD9A05A, 0.6); i.at(2, -1.6, 0.8) { Art.person(i, 0x3A5A8A, 0x26222B, hat: true) }; i.l(8, -17, -1, 1, 0x5A3426, 0.6) }
+        i.at(L * 0.45, 0.6, 1.02) { mat(i) }
+        i.at(L * 0.53, 0.4) { waterStage(i) }
+        i.at(L * 0.61, 1, 1.05) { cheo(i, 0xE8507A, 0x3FB06A) }; i.at(L * 0.637, 1, -1.05, 1.05) { cheo(i, 0x7A4EB8, 0xF2C04A) }
+        for (u, z) in [(0.826, 0.94), (0.958, 0.74)] { i.at(L * u, 0, z) { seaHut(i) } }
+        i.at(L * 0.866, 0.5, 0.9) { i.f("M-15 -4 C-8 0 8 0 15 -5 L11 1 L-11 1 Z", 0x5A3426); i.s("M-15 -4 C-8 0 8 0 15 -5", 0xD9A05A, 0.6); i.at(2, -1.6, 0.8) { Art.person(i, 0x3A5A8A, 0x26222B, hat: true) }; i.l(8, -17, -1, 1, 0x5A3426, 0.6) }
     }
     static func thaibinhGround(_ i: Ink, _ L: Double, _ H: Double) {
-        let sea = L * 0.7, a = L * 0.505, b = L * 0.625
+        let sea = L * 0.79, a = L * 0.495, b = L * 0.566
         i.v(i.r(-10, -1, L + 20, H + 5), [0xE8BE4A, 0xB98A24])
         for r in 0..<9 {
             let y = 3 + pow(Double(r) / 9, 1.35) * H; i.f(swell(sea, y, H, 1.4, 170 + Double(r) * 20, Double(r)), [0xF2CE5C, 0xDDAE38, 0xE9BF48, 0xCF9E2E][r % 4], 0.85)
@@ -206,9 +207,11 @@ extension Mural {
         var pond = Path(); pond.move(to: pt(a - 12, -1)); pond.addCurve(to: pt(a - 30, H + 4), control1: pt(a + 6, H * 0.3), control2: pt(a - 34, H * 0.6)); pond.addLine(to: pt(b + 26, H + 4)); pond.addCurve(to: pt(b + 10, -1), control1: pt(b + 34, H * 0.6), control2: pt(b - 6, H * 0.4)); pond.closeSubpath()
         i.s(pond, 0x8A6A3A, 5); i.s(pond, 0x9CC25A, 2.4); i.v(pond, [0x5FA88A, 0x2F7F74, 0x1C5A5C])
         i.clip(pond) { for j in 0..<44 { let y = 2 + H * hash(j, 221), x = a - 34 + (b - a + 70) * hash(j, 222); i.l(x, y, x + 6 + 14 * hash(j, 223), y, j % 3 == 0 ? 0xFFD98A : 0xD8F6E4, 0.5, 0.42) }; for (x, y) in [(a + 4, 24.0), (b + 6, 18), (b - 14, 44), (a - 10, 50)] { i.f(oval(x, y, 6, 2.4), 0x3F9A4E); i.f(oval(x + 1, y - 2, 2.2, 1.8), 0xF58AB0) } }
+        var sand = Path(); sand.move(to: pt(sea - 26, -1)); sand.addCurve(to: pt(sea - 66, H + 4), control1: pt(sea - 14, H * 0.4), control2: pt(sea - 70, H * 0.5)); sand.addLine(to: pt(sea + 30, H + 4)); sand.addLine(to: pt(sea + 30, -1)); sand.closeSubpath()
+        i.s(sand, 0x8FA85A, 2.4); i.v(sand, [0xF8E6BC, 0xEACB92]); i.clip(sand) { for j in 0..<60 { i.f(oval(sea - 66 + 90 * hash(j, 241), H * hash(j, 243), 0.6 + 0.8 * hash(j, 245), 0.6), j % 4 == 0 ? 0xFFFFFF : 0xB98E54, 0.6) } }
         var beach = Path(); beach.move(to: pt(sea + 10, -1)); beach.addCurve(to: pt(sea - 26, H + 4), control1: pt(sea + 18, H * 0.4), control2: pt(sea - 26, H * 0.5)); beach.addLine(to: pt(L + 10, H + 4)); beach.addLine(to: pt(L + 10, -1)); beach.closeSubpath()
         i.s(beach, 0xF6E2B4, 9); i.v(beach, [0xFFD9B8, 0xF4A79A, 0x9C86B8, 0x5E6EA8])
-        i.clip(beach) { if Tone.air == nil { i.glow(L * 0.866, 2, 62, 0xFFF3C8, 0.95) }; for j in 0..<70 { let y = 2 + H * pow(hash(j, 3), 1.2), x = sea - 20 + (L - sea + 30) * hash(j, 4); i.l(x, y, x + 8 + 26 * hash(j, 5), y, 0xFFFFFF, 0.5, 0.42) } }
+        i.clip(beach) { if Tone.air == nil { i.glow(L * 0.893, 2, 58, 0xFFF3C8, 0.95) }; for j in 0..<70 { let y = 2 + H * pow(hash(j, 3), 1.2), x = sea - 20 + (L - sea + 30) * hash(j, 4); i.l(x, y, x + 8 + 26 * hash(j, 5), y, 0xFFFFFF, 0.5, 0.42) } }
         i.s("M\(sea + 10) -1 C\(sea + 18) \(H * 0.4) \(sea - 26) \(H * 0.5) \(sea - 26) \(H + 4)", 0xFFFFFF, 1.6, 0.8)
     }
 }
@@ -216,13 +219,13 @@ extension Mural {
 extension Stage {
     func thaibinh() {
         for d in [-1.0, 1] {
-            let x = X(0.565) + d * 15 * k, l = art("rong", Mural.puppetFrame, x - d * 34 * k, top + 1.5 * k, 0.86) { Mural.waterDragon($0) }
+            let x = X(0.53) + d * 15 * k, l = art("rong", Mural.puppetFrame, x - d * 34 * k, top + 1.5 * k, 0.86) { Mural.waterDragon($0) }
             l.transform = CATransform3DMakeScale(d < 0 ? 1 : -1, 1, 1)
             sampled(l, "position.y", 6.4, off: d < 0 ? 0 : 0.5, 24) { self.top + (2.5 + 5 * (0.5 + 0.5 * cos($0 * 4 * .pi))) * self.k }
             let a = self.k
             puffs(6, x - d * 20 * a, top - 13 * a, 1.5, 0xE6FBFF, 1.1 * a, 0.7 * a, 0.95, 1) { u in CGPoint(x: d * 17 * a * u, y: (-16 * u + 26 * u * u) * a) }
         }
-        let l = art("teu", Mural.puppetFrame, X(0.565), top + 2 * k, 0.9) { Mural.teu($0) }
+        let l = art("teu", Mural.puppetFrame, X(0.53), top + 2 * k, 0.9) { Mural.teu($0) }
         sampled(l, "position.y", 5, 24) { self.top + (1.5 + 2.4 * sin($0 * 4 * .pi)) * self.k }; sampled(l, "transform.rotation.z", 5, 16) { 0.13 * sin($0 * 2 * .pi) }
     }
 }

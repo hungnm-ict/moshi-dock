@@ -75,17 +75,20 @@ extension Mural {
                       Prop(key: "co", u: 0, y: -34, z: 0.56, frame: Art.egretFrame, way: .glide(36), off: 0.17, steps: 12, every: 0.9) { i, t in Art.egret(i, fly: t * 2 * .pi) },
                       Prop(key: "co", u: 0, y: -37, z: 0.5, frame: Art.egretFrame, way: .glide(43), off: 0.62, steps: 12, every: 0.9) { i, t in Art.egret(i, fly: t * 2 * .pi) }],
               sky: thaibinhSky, ground: thaibinhGround) { $0.thaibinh() },
-        Plate(theme: Theme(id: .hanoidem, names: ("Hà Nội đêm", "Hanoi night"), notes: ("Phố Tạ Hiện: bia hơi ghế nhựa, biển đèn, đèn lồng, Ô Quan Chưởng", "Ta Hien Street: beer on plastic stools, lit signs, lanterns, the Old East Gate"), scene: true, ink: Theme.h(0xFFF3DC), accent: Theme.h(0xFFB347), separator: Theme.h(0xFFD9A0, 0.3),
+        Plate(theme: Theme(id: .hanoidem, names: ("Hà Nội đêm", "Hanoi night"), notes: ("Phố cổ tường vàng, bia hơi Tạ Hiện, Nhà thờ Lớn, Tháp Rùa lên đèn", "Old ochre houses, Ta Hien beer, St Joseph's, Turtle Tower lit up"), scene: true, ink: Theme.h(0xFFF3DC), accent: Theme.h(0xFFB347), separator: Theme.h(0xFFD9A0, 0.3),
                            tile: Theme.t(0x0E0A17, 0.6, 0xFFF3DC, 0xD9C2B8, 0xFFC27A, 0.18), radius: 14, tileRadius: 8, panel: Theme.h(0x281D36, 0.97), live: true),
-              group: .diadiem, rise: 58, focus: 0.48, rim: (0xFFC27A, 0.32, 1),
-              props: [0.3, 0.385, 0.47, 0.56, 0.735].enumerated().flatMap { n, u in
+              group: .diadiem, rise: 62, focus: 0.48, rim: (0xFFC27A, 0.32, 1),
+              props: beerSpots.enumerated().flatMap { n, u in
                   [(-10.5, false), (10.5, true)].map { d, isLeft in
                       Prop(key: "guest\(n)\(isLeft)", u: u, y: 0.6, z: 1.02, frame: CGRect(x: -24, y: -24, width: 48, height: 26), off: hash(n, isLeft ? 3 : 5), steps: 24, every: 5 + 2 * hash(n, isLeft ? 7 : 9)) { i, t in
                           i.at(d, 0, isLeft ? -1 : 1, 1) { sitter(i, [0xE8553C, 0x3F8AC8, 0xF2C04A, 0x4CA86A, 0xE58AB0, 0xF2F2EC, 0x7A5AC0, 0xF08A3C, 0x2F6FB8, 0xD84A6A][n * 2 + (isLeft ? 1 : 0)], n % 2 == 0 ? 0xD8342A : 0x2F6FB8, 2.6 * pow(max(0, sin(t * 2 * .pi)), 3), n % 3) }
                       }
                   }
-              } + [Prop(key: "scoot1", u: 0.5, y: 1.4, z: 1.06, frame: scootFrame, way: .walk(0.08, 0.93, 13), off: 0.5) { i, _ in scooter(i, 0xC8302A, 0x3F8AC8, 0xF2C04A, 0xE58AB0) },
-                   Prop(key: "scoot2", u: 0.5, y: 1.8, z: 1.06, frame: scootFrame, way: .walk(0.06, 0.94, 17), off: 1.24, isBig: true) { i, _ in scooter(i, 0x2F8A6A, 0xF2F2EC, 0xD8342A, nil) }],
+              } + [Prop(key: "scoot1", u: 0.5, y: 1.4, z: 1.06, frame: scootFrame, way: .walk(0.06, 0.71, 13), off: 0.5) { i, _ in scooter(i, 0xC8302A, 0x3F8AC8, 0xF2C04A, 0xE58AB0) },
+                   Prop(key: "scoot2", u: 0.5, y: 1.8, z: 1.06, frame: scootFrame, way: .walk(0.05, 0.71, 17), off: 1.24, isBig: true) { i, _ in scooter(i, 0x2F8A6A, 0xF2F2EC, 0xD8342A, nil) },
+                   stroller("xehoa", Art.flowerFrame, 0.1, 0.72, 150, 0.8, y: 1.2, z: 0.96, isBig: false) { i, st in Art.flowerBike(i, st) },
+                   stroller("ganh", Art.vendorFrame, 0.08, 0.7, 210, 1.55, y: 1, z: 0.98, step: 1.5) { i, st in Art.vendor(i, st) },
+                   parked("xichlo", CGRect(x: Art.cycloFrame.minX - 20, y: Art.cycloFrame.minY, width: Art.cycloFrame.width, height: Art.cycloFrame.height), 0.07, 0.71, 84, 0.3, y: 1.4, z: 0.96) { i in i.at(-20, 0) { Art.cyclo(i) } }],
               sky: hanoidemSky, ground: hanoidemGround) { $0.hanoidem() }
     ]
 }

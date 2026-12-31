@@ -86,14 +86,7 @@ extension Mural {
 
 extension Stage {
     func caurong() {
-        let z = Mural.bridgeZ, x0 = Mural.bridgeX(units), frame = CGRect(x: 100, y: -62, width: 900, height: 82), y = top - 11 * k
-        let tints: [([UInt32], UInt32, Double)] = [([0x9A3F7A, 0xD85AA0, 0xF77ABF, 0xFF8ACB, 0xFF8ACB], 0x4A0E34, 0.0), ([0x2F8A9E, 0x3FB4C8, 0x5AD8E8, 0x6BE4F0, 0x6BE4F0], 0x0A3A4A, 0.5)]
-        if Tone.air == nil || Tone.dark > 0.3 {
-            for (n, tint) in tints.enumerated() {
-                let l = Tone.light { art("dragonled\(n)", frame, spot(x0), y, z) { Mural.serpent($0, tint.0, tint.1) } }
-                loop(l, "opacity", 64, off: tint.2, times: [0, 0.3, 0.4, 0.55, 0.65, 1], [0, 0, 1, 1, 0, 0])
-            }
-        }
+        let z = Mural.bridgeZ, x0 = Mural.bridgeX(units)
         let mx = spot(x0 + 88 * z), my = top - (11 + 26.5 * z) * k
         for (n, f) in [Mural.fire, Mural.jet].enumerated() {
             let l = Tone.light { sprite("breath\(n)", scaled(Mural.breathFrame, z * k), mx, my, frames: 20, every: n == 0 ? 0.85 : 1) { g, u in g.withCGContext { c in c.scaleBy(x: z * self.k, y: z * self.k); f(Ink(c: c), u) } } }

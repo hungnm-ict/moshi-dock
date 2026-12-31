@@ -93,14 +93,13 @@ extension Mural {
         for q in [a, x + w - (isLit ? 0 : p)] { i.f(i.r(q, y, p, h), c); var s = y + 1; while s < y + h - 0.4 { i.l(q + 0.4, s, q + p - 0.4, s, 0x000000, 0.35, 0.4); s += 1.2 } }
     }
     static func tube(_ i: Ink, _ x: Double, _ w: Double, _ H: Double, _ wall: [UInt32], _ s: Int) {
-        let green: UInt32 = [0x2E7A5E, 0x34697C, 0x3E7F48, 0x6B4A3A][s % 4]
+        let green: UInt32 = [0x2C6A4C, 0x35775A, 0x275A46, 0x3C7A50][s % 4]
         switch s % 4 {
-        case 0: i.v(SVG.path("M\(x - 1.6) \(-H) L\(x + 2) \(-H - 5) L\(x + w - 2) \(-H - 5) L\(x + w + 1.6) \(-H) Z"), [0x9A4A34, 0x5E2A22]); var q = x; while q < x + w { i.l(q, -H, q + 0.6, -H - 4.8, 0x35140F, 0.35, 0.7); q += 1.8 }
+        case 0, 2: i.v(SVG.path("M\(x - 1.8) \(-H) L\(x + 2.4) \(-H - 8) L\(x + w - 2.4) \(-H - 8) L\(x + w + 1.8) \(-H) Z"), [0x9A5C40, 0x54301F]); for r in 1..<4 { i.l(x - 1.8 + Double(r), -H - Double(r) * 2, x + w + 1.8 - Double(r), -H - Double(r) * 2, 0x2E160E, 0.35, 0.6) }; var q = x; while q < x + w { i.l(q, -H, x + 2 + (q - x) * (w - 4) / w, -H - 7.8, 0x2E160E, 0.35, 0.6); q += 1.8 }; for j in 0..<6 { i.f(oval(x + w * hash(j, s + 31), -H - 1 - 6 * hash(j, s + 33), 1.6, 0.7), 0x6A7A3E, 0.6) }; i.l(x + 2, -H - 8, x + w - 2, -H - 8, 0xC08A60, 0.9)
         case 1: i.f("M\(x) \(-H + 1) L\(x) \(-H - 2) L\(x + w * 0.24) \(-H - 2) C\(x + w * 0.3) \(-H - 7) \(x + w * 0.7) \(-H - 7) \(x + w * 0.76) \(-H - 2) L\(x + w) \(-H - 2) L\(x + w) \(-H + 1) Z", wall[0]); i.f(oval(x + w / 2, -H - 2.4, 1.6, 1.6), 0x3A2A24); i.l(x, -H, x + w, -H, 0xFFF0CC, 0.6, 0.35)
-        case 2: i.v(i.r(x + w * 0.2, -H - 6, w * 0.36, 4.6, 1.8), [0xD6DEE6, 0x7C8894]); for q in [0.24, 0.52] { i.l(x + w * q, -H - 2, x + w * q, -H, 0x7C8894, 0.6) }; i.l(x + w * 0.8, -H, x + w * 0.8, -H - 7, 0x8A8F9A, 0.5); for q in 0..<3 { i.l(x + w * 0.8 - 2.4 + Double(q) * 0.5, -H - 6.6 + Double(q) * 1.4, x + w * 0.8 + 2.4 - Double(q) * 0.5, -H - 6.6 + Double(q) * 1.4, 0x8A8F9A, 0.4) }
         default: for q in 0..<Int(w / 3) { i.f(i.r(x + 0.6 + Double(q) * 3, -H - 2.6, 1.4, 2.8), wall[0]) }; i.f(i.r(x, -H - 3.4, w, 1.1), wall[0]); for q in 0..<4 { i.f(oval(x + 3 + Double(q) * (w - 6) / 3, -H - 4.2, 2, 1.6), 0x3F7A46) }
         }
-        i.v(i.r(x, -H, w, H + 1), [wall[0], wall[1]]); i.f(i.r(x + w - 1.6, -H, 1.6, H + 1), 0x000000, 0.22); i.v(i.r(x, -24, w, 25), [0xFFA84A, 0xFFA84A], [0, 0.34])
+        i.v(i.r(x, -H, w, H + 1), [wall[0], wall[1]]); i.f(i.r(x + w - 1.6, -H, 1.6, H + 1), 0x000000, 0.22); grime(i, x, w, H, s); i.v(i.r(x, -34, w, 35), [0xFFB04A, 0xFFB04A], [0, 0.42])
         let n = w > 29 ? 2 : 1, ww = n == 2 ? 6.4 : 7.6
         var y = -H + 4, r = 0
         while y < -25 {
@@ -111,22 +110,18 @@ extension Mural {
             }
             y += 13.4; r += 1
         }
-        i.f(i.r(x + 1, -16, w - 2, 17), 0x2A1812); i.v(i.r(x + 2, -15, w - 4, 16), [0xFFE3A0, 0xFF9C46]); i.glow(x + w / 2, -9, w * 0.7, 0xFFC060, 0.6)
-        for q in 0..<3 { let sx = x + 4 + Double(q) * (w - 8) / 3; i.f(i.r(sx, -10.6 + Double(q % 2) * 2, (w - 10) / 3, 0.7), 0x7A3E1E, 0.8); for g in 0..<3 { i.f(i.r(sx + 0.4 + Double(g) * 1.7, -13 + Double(q % 2) * 2, 1, 2.4, 0.3), [0x9A3428, 0x3C7A52, 0x8A5A2A][g], 0.85) } }
-        let stripe: [UInt32] = [[0xC8352E, 0xF6E6C4], [0x2F6FA8, 0xF2F2EC], [0x2E7A4E, 0xF6E6C4], [0xD98324, 0xF6E6C4]][s % 4], m = Int(w / 3.2)
-        for q in 0..<m { let a = x - 1 + Double(q) * (w + 2) / Double(m), b = (w + 2) / Double(m); i.f("M\(a + 0.6) -20 L\(a + b + 0.6) -20 L\(a + b) -15.4 Q\(a + b / 2) -13.6 \(a) -15.4 Z", stripe[q % 2]) }
-        i.v(i.r(x - 1, -20, w + 2, 5), [0x000000, 0x000000], [0.3, 0])
+        shopfront(i, x, w, s)
     }
-    static let signs: [(u: Double, y: Double, text: String, back: UInt32, ink: UInt32)] = [(0.152, -26, "PHỞ BÒ", 0xD8281E, 0xFFF0B0), (0.262, -35, "KHÁCH SẠN", 0x1D4FA0, 0xFFFFFF), (0.342, -25, "BIA HƠI", 0xF2B01E, 0x8A1A12), (0.505, -26, "TẠ HIỆN BEER", 0x18804A, 0xFFF6C8), (0.6, -35, "NEM NƯỚNG", 0xD8281E, 0xFFFFFF), (0.683, -25, "CÀ PHÊ TRỨNG", 0x5A3018, 0xFFD890), (0.782, -26, "BÚN CHẢ", 0xE2571E, 0xFFFFFF)]
+    static let signs: [(u: Double, y: Double, text: String, back: UInt32, ink: UInt32)] = [(0.182, -25, "CHẢ CÁ", 0x7A2A1C, 0xFFE2A0), (0.262, -25, "BIA HƠI HÀ NỘI", 0xC8281E, 0xFFF0B0), (0.368, -25, "PHỞ GIA TRUYỀN", 0xF4E8C8, 0xA8201A), (0.61, -25, "CÀ PHÊ TRỨNG", 0x5A3018, 0xFFD890), (0.69, -25, "BÚN CHẢ", 0x2C6A4C, 0xFFF0C0)]
     static func board(_ i: Ink, _ x: Double, _ y: Double, _ t: String, _ back: UInt32, _ fore: UInt32) {
         let w = Double(t.count) * 3.7 + 5
-        i.glow(x, y, w * 0.72, back, 0.55); i.f(i.r(x - w / 2 - 0.7, y - 4.2, w + 1.4, 8.4, 1.4), 0xFFF3D2, 0.9); i.v(i.r(x - w / 2, y - 3.5, w, 7, 1), [back, back]); i.v(i.r(x - w / 2, y - 3.5, w, 3, 1), [0xFFFFFF, 0xFFFFFF], [0.25, 0]); i.text(t, x, y, 5, fore, .heavy)
+        i.glow(x, y, w * 0.6, 0xFFC06A, 0.4); i.f(i.r(x - w / 2 - 0.7, y - 4.2, w + 1.4, 8.4, 1.4), 0xFFF3D2, 0.9); i.v(i.r(x - w / 2, y - 3.5, w, 7, 1), [back, back]); i.v(i.r(x - w / 2, y - 3.5, w, 3, 1), [0xFFFFFF, 0xFFFFFF], [0.25, 0]); i.text(t, x, y, 5, fore, .heavy)
     }
-    static func bunting(_ i: Ink, _ a: CGPoint, _ b: CGPoint, _ sag: Double, _ n: Int, _ s: Int) {
+    static func bunting(_ i: Ink, _ a: CGPoint, _ b: CGPoint, _ sag: Double, _ n: Int) {
         i.s(Path { $0.move(to: a); $0.addQuadCurve(to: b, control: pt((a.x + b.x) / 2, max(a.y, b.y) + sag * 2)) }, 0x120E18, 0.5)
         for j in 1..<n {
-            let u = Double(j) / Double(n), v = 1 - u, x = a.x * v * v + 2 * v * u * (a.x + b.x) / 2 + b.x * u * u, y = a.y * v * v + 2 * v * u * (max(a.y, b.y) + sag * 2) + b.y * u * u, c: UInt32 = [0xFF5A3C, 0xFFC23E, 0xFF8A3C, 0xFFE08A][(j + s) % 4]
-            i.glow(x, y + 2.4, 7, c, 0.75); i.f(oval(x, y + 2.5, 2.3, 2), c); i.f(oval(x, y + 2.5, 0.9, 1.9), 0xFFF3C8, 0.75); i.f(i.r(x - 0.9, y + 0.2, 1.8, 0.6), 0x3A1410); i.l(x, y + 4.6, x, y + 6.4, 0xFFC23E, 0.5)
+            let u = Double(j) / Double(n), v = 1 - u, x = a.x * v * v + 2 * v * u * (a.x + b.x) / 2 + b.x * u * u, y = a.y * v * v + 2 * v * u * (max(a.y, b.y) + sag * 2) + b.y * u * u
+            i.v(i.r(x - 2.5, y + 0.1, 5, 3.5), [0xF0382C, 0xC41F1A]); i.star(x, y + 1.9, 1.2, 0xFFDC3A)
         }
     }
     static func cables(_ i: Ink, _ x: Double, _ L: Double) {
@@ -142,36 +137,31 @@ extension Mural {
         i.f(i.r(-9, -20, 18, 3.8, 0.4), 0xF0DCB4); i.text("東河門", 0, -18.1, 3.2, 0x7A1E18, .bold)
         for (y, w, h) in [(-25.0, 15.0, 8.0), (-37.4, 10, 6)] { i.v(i.r(-w + 2, y - h, w * 2 - 4, h + 0.6), [0x6A3A30, 0xC27A46]); for q in 0..<4 { i.f(i.r(-w + 3.6 + Double(q) * (w * 2 - 9.6) / 3, y - h + 1.4, 2.4, h - 2.4), 0xFFD07A) }; roof(i, y - h, w + 4, 5, [0x8A4634, 0x4E2420], 0xF0B98A) }
     }
+    static let beerSpots = [0.19, 0.252, 0.312, 0.446, 0.625]
     static func hanoidemSky(_ i: Ink, _ L: Double) {
-        let walls: [[UInt32]] = [[0xB07A38, 0x7A4A2A], [0x6A8A86, 0x3E5254], [0xA85A48, 0x6A322E], [0xB8A078, 0x7A6048], [0x6A7AA0, 0x3C4560], [0xC08A3C, 0x86502A], [0x8A6E8E, 0x503E5A], [0xA89A6A, 0x6A5A3C]]
-        i.glow(L * 0.42, -20, 190, 0xFF9A3C, 0.16)
-        var x = L * 0.105, n = 0
-        while x < L * 0.845 {
-            let w = min(25 + 13 * hash(n, 61), L * 0.85 - x), H = (n % 3 == 1 ? 34.0 : 43) + 9 * hash(n, 63)
-            if w > 16 { tube(i, x, w, min(52, H * taper(x + w / 2, L, 230)), walls[n % 8], n + 1) }
-            x += w + 0.4; n += 1
-        }
-        Art.tree(i, L * 0.062, 50, 4, [0x14301F, 0x265234, 0x5C7E3A]); i.glow(L * 0.075, -26, 26, 0xFFA84A, 0.22)
-        i.at(L * 0.9, 0, 0.96) { oldGate(i) }
-        for p in [0.222, 0.645] { cables(i, L * p, L) }
+        i.glow(L * 0.4, -20, 190, 0xFF9A3C, 0.16)
+        lakeside(i, L); hanoiRow(i, L * 0.15, L * 0.428, 0); hanoiRow(i, L * 0.572, L * 0.735, 3)
+        Art.tree(i, L * 0.05, 48, 4, [0x1B4028, 0x2F6A3C, 0x6E9A48]); i.glow(L * 0.075, -26, 26, 0xFFA84A, 0.22)
+        i.at(L * 0.112, 0, 0.98) { oldGate(i) }
+        i.at(L * 0.5, 0.4, 1.04) { cathedral(i) }
+        for p in [0.222, 0.655] { cables(i, L * p, L); speaker(i, L * p, -50) }
         for (n, s) in signs.enumerated() { board(i, L * s.u, s.y, s.text, s.back, s.ink); if n % 2 == 0 { i.l(L * s.u - 6, s.y + 4.4, L * s.u - 6, s.y + 6.4, 0x120E18, 0.4) } }
-        i.at(L * 0.428, -21) { i.f(i.r(-16, -4, 32, 8, 0.8), 0xFFFFFF); i.f(i.r(-15.3, -3.3, 30.6, 6.6, 0.5), 0x1C57B0); i.text("PHỐ TẠ HIỆN", 0, 0, 3.8, 0xFFFFFF, .bold) }
-        bunting(i, pt(L * 0.225, -43), pt(L * 0.43, -44), 5, 12, 0); bunting(i, pt(L * 0.43, -44), pt(L * 0.643, -43), 5, 12, 2); bunting(i, pt(L * 0.648, -43), pt(L * 0.838, -38), 5, 10, 1)
-        i.at(L * 0.152, 0) {
+        i.at(L * 0.222, -35) { i.f(i.r(-16, -4, 32, 8, 0.8), 0xFFFFFF); i.f(i.r(-15.3, -3.3, 30.6, 6.6, 0.5), 0x1C57B0); i.text("PHỐ TẠ HIỆN", 0, 0, 3.8, 0xFFFFFF, .bold) }
+        bunting(i, pt(L * 0.225, -45), pt(L * 0.42, -42), 5, 13); bunting(i, pt(L * 0.58, -42), pt(L * 0.652, -45), 4, 6)
+        i.at(L * 0.372, 0) {
             i.f(i.r(-15, -9.6, 30, 1.6), 0xB8C0CA); i.v(i.r(-14, -8, 28, 9), [0xD9E2EA, 0x7C8896]); i.v(i.r(-11, -17, 11, 7.6, 1), [0xE2E8EE, 0x8A94A0]); i.f(oval(-5.5, -17, 5.8, 1.4), 0xF6E6C0); for j in 0..<4 { i.f(oval(4 + Double(j) * 2.6, -10.4, 1.6, 1), [0xF4EFE2, 0x6DAA48, 0xC8553A, 0xF4EFE2][j]) }; i.text("PHỞ", 0, -3.6, 5, 0xC8281E, .heavy)
         }
-        i.at(L * 0.128, 0, 0.92) { Art.person(i, 0xF4F1EA, 0x2C3348) }
-        for (n, u) in [0.3, 0.385, 0.47, 0.56, 0.735].enumerated() { i.at(L * u, 0.6, 1.02) { lowTable(i, n) } }
-        i.at(L * 0.612, 0.6, 0.96) { Art.person(i, 0xE8505A, 0x26304A, step: 0.8) }; i.at(L * 0.835, 0.6, 0.98) { Art.vendor(i, 1) }
+        i.at(L * 0.349, 0, 0.92) { Art.person(i, 0xF4F1EA, 0x2C3348) }
+        for (n, u) in beerSpots.enumerated() { i.at(L * u, 0.6, 1.02) { lowTable(i, n) } }
     }
     static func hanoidemGround(_ i: Ink, _ L: Double, _ H: Double) {
         i.v(i.r(-10, -1, L + 20, H + 5), [0x3A2C40, 0x221B30, 0x130F1E]); i.v(i.r(-10, 0, L + 20, 14), [0xFFA84A, 0xFFA84A], [0.42, 0])
         i.clip(i.r(0, 0, L, H)) {
             for (n, s) in signs.enumerated() { for d in [-9.0, 6] { i.at(L * s.u + d, 6 + 5 * hash(n, 3), 0.42, 2.1) { i.glow(0, 0, 17, s.back, 0.62) } } }
-            for j in 0..<30 { let u = 0.12 + 0.76 * hash(j, 201); i.at(L * u, 4, 0.2, 1.2) { i.glow(0, 0, 17 + 10 * hash(j, 203), j % 3 == 0 ? 0xFF6A3C : 0xFFC868, 0.5) } }
+            for j in 0..<30 { let u = 0.09 + 0.64 * hash(j, 201); i.at(L * u, 4, 0.2, 1.2) { i.glow(0, 0, 17 + 10 * hash(j, 203), j % 3 == 0 ? 0xFF6A3C : 0xFFC868, 0.5) } }
             for j in 0..<Int(L / 7) { let W = 8 + 26 * hash(j, 205), y = 4 + (H - 6) * hash(j, 206); i.f(i.r(L * hash(j, 207), y, W, 0.6, 0.3), j % 3 == 0 ? 0xFFD9A0 : 0x0C0915, j % 3 == 0 ? 0.13 : 0.4) }
         }
-        i.f(i.r(-10, 0, L + 20, 2.2), 0x8A7480); i.f(i.r(-10, 2.2, L + 20, 0.8), 0x120D1A, 0.7)
+        i.f(i.r(-10, 0, L + 20, 2.2), 0x8A7480); i.f(i.r(-10, 2.2, L + 20, 0.8), 0x120D1A, 0.7); lakeWater(i, L, H)
     }
 }
 
@@ -186,10 +176,10 @@ extension Stage {
         for j in 0..<(small ? 2 : 5) { let W = (90 + 60 * hash(j, 41)) * k; fog(W, 0.09, top - (11 + 15 * hash(j, 42)) * k, (3 + 3 * hash(j, 43)) * k, hash(j, 44)) { x in 0.62 * min(1, max(0, min(x, self.w - x) - self.radius) / W) } }
     }
     func hanoidem() {
-        for (n, s) in Mural.signs.enumerated() { pulse(X(s.u), top + s.y * k, 25, s.back, 0.1, 0.55, 2.4 + 0.7 * Double(n % 3), hash(n, 51), flat: 0.42) }
-        for j in 0..<(small ? 4 : 10) { pulse(X(0.24 + 0.6 * hash(j, 53)), top - (31 + 5 * hash(j, 54)) * k, 11, j % 2 == 0 ? 0xFFB23E : 0xFF6A3C, 0.08, 0.55, 2 + 2.4 * hash(j, 55), hash(j, 56)) }
+        for (n, s) in Mural.signs.enumerated() { pulse(X(s.u), top + s.y * k, 25, 0xFFC06A, 0.05, 0.3, 4 + 0.9 * Double(n % 3), hash(n, 51), flat: 0.42) }
+        pulse(X(0.922), top - 18 * k, 34, 0xFFC45A, 0.05, 0.3, 7); pulse(X(0.922), top + 14 * k, 24, 0xFFC45A, 0.1, 0.4, 5, 0.3); pulse(X(0.5), top - 24 * k, 36, 0xFFD08A, 0.03, 0.2, 9, 0.5)
         let a = self.k
-        puffs(4, X(0.152) - 5.5 * a, top - 18 * a, 3.4, 0xFFF3DC, 1.6 * a, 6 * a, 0.34, 1) { CGPoint(x: 4 * a * sin($0 * 5), y: -20 * a * $0) }
-        puffs(3, X(0.782), top - 10 * a, 3, 0xE8D8C8, 1.4 * a, 6 * a, 0.3, 1) { CGPoint(x: 5 * a * $0, y: -18 * a * $0) }
+        puffs(4, X(0.372) - 5.5 * a, top - 18 * a, 3.4, 0xFFF3DC, 1.6 * a, 6 * a, 0.34, 1) { CGPoint(x: 4 * a * sin($0 * 5), y: -20 * a * $0) }
+        puffs(3, X(0.69), top - 10 * a, 3, 0xE8D8C8, 1.4 * a, 6 * a, 0.3, 1) { CGPoint(x: 5 * a * $0, y: -18 * a * $0) }
     }
 }
