@@ -50,8 +50,8 @@ For when you want a dock and no scene.
 - **Two languages:** Vietnamese and English, switched in Settings.
 
 <p align="center">
-<img src="docs/giao-dien.jpg" alt="Settings, themes, dark" width="49%">
-<img src="docs/tien-ich.jpg" alt="Settings, widgets, light" width="49%">
+<img src="docs/giao-dien.png" alt="Settings, themes, dark" width="49%">
+<img src="docs/tien-ich.png" alt="Settings, widgets, light" width="49%">
 </p>
 
 ## Build it

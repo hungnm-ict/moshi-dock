@@ -67,8 +67,8 @@ Dành cho lúc chỉ cần một thanh dock, không cần cảnh.
 - **Hai ngôn ngữ:** tiếng Việt và tiếng Anh, đổi ngay trong Cài đặt.
 
 <p align="center">
-<img src="docs/giao-dien.jpg" alt="Cài đặt, mục Giao diện, nền tối" width="49%">
-<img src="docs/tien-ich.jpg" alt="Cài đặt, mục Tiện ích, nền sáng" width="49%">
+<img src="docs/giao-dien.png" alt="Cài đặt, mục Giao diện, nền tối" width="49%">
+<img src="docs/tien-ich.png" alt="Cài đặt, mục Tiện ích, nền sáng" width="49%">
 </p>
 
 ## Tự build
