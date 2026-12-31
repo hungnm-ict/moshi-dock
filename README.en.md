@@ -14,7 +14,7 @@ A replacement Dock for the Mac, with 62 themes, 11 widgets and 8 pets.
 
 </div>
 
-This project is based on [Dock Studio](https://github.com/kiichingo/dock-studio) 1.2.1 by **kiichingo**. The moving scenes were rewritten to be lighter, many new ones were added, and the look was tuned to personal taste.
+This project is based on [Dock Studio](https://github.com/kiichingo/dock-studio) 1.2.1 by **kiichingo**. The moving scenes were rewritten to be lighter, many new ones were added, and the look was tuned to personal taste. The bugs fixed upstream up to 1.2.4 are fixed here too.
 
 ## Places
 

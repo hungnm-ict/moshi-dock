@@ -40,7 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Lúc nào cửa sổ của app cần dock hiện để xem kết quả: màn chào, chọn giao diện, sắp xếp tiện ích.
     /// Các mục khác không ép, để chọn Né hay Tự ẩn là thấy ngay dock ẩn đi.
     var windowOpen: Bool { welcome?.isVisible == true || settings?.isVisible == true && settings?.isMiniaturized == false && (pretendActive ?? NSApp.isActive) && (nav.tab == .look || nav.tab == .widgets) }
-    private var pretendActive: Bool?       // chỉ dùng trong bài tự kiểm tra
+    private var wasBarUp = false
+    private var pretendActive: Bool?      // chỉ dùng trong bài tự kiểm tra
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let me = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "-").filter { $0.processIdentifier != getpid() && $0.activationPolicy != .prohibited }
@@ -95,7 +96,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if store.config.replaceDock, !SystemDock.isHidden, Date().timeIntervalSince(healed) > 30 { healed = Date(); SystemDock.hide() }
         }
         every(10) { SystemDock.findBar() }
-        every(0.4) { [weak self] in guard self?.fakeMouse == false else { return }; let o = SystemDock.barShowing; self?.docks.forEach { if $0.overview != o { $0.overview = o } } }
+        every(0.4) { [weak self] in
+            guard let self, !self.fakeMouse else { return }
+            let isBarUp = SystemDock.barShowing, isOpen = isBarUp && SystemDock.isOverviewOpen
+            if isBarUp, !self.wasBarUp, !isOpen { Apps.shared.readBadges() }
+            self.wasBarUp = isBarUp
+            for dock in self.docks where dock.overview != isOpen { dock.overview = isOpen }
+        }
         every(3) { if self.uses(.system) { SystemStats.shared.tick() } }
         every(2) { if self.uses(.music), !self.fakeMouse || ProcessInfo.processInfo.environment["DOCK_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["DOCK_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
         every(1.5) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
@@ -226,7 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let t { nav.tab = t }
         if settings == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.title = tr("Cài đặt Moshi Dock", "Moshi Dock Settings"); w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 820, height: 640))
+            w.title = tr("Cài đặt Moshi Dock", "Moshi Dock Settings"); w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 820, height: min(640, max(520, (NSScreen.main?.visibleFrame.height ?? 900) - 40))))
             w.isReleasedWhenClosed = false; w.delegate = self; w.center(); settings = w
         }
         Arranger.shared.editing = nav.tab == .widgets; front(); settings?.makeKeyAndOrderFront(nil); settings?.orderFrontRegardless(); docks.forEach { $0.sync() }
@@ -305,7 +312,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         arrangeTest(c, v, ev, check)
         openSettings(.widgets); DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.galleryTest(c, v, ev, check) }
     }
+    static func overviewCases() -> [(String, Bool)] {
+        func window(_ owner: String, _ layer: Int, _ width: Double, _ height: Double, _ number: Int = 7) -> [String: Any] {
+            [kCGWindowOwnerName as String: owner, kCGWindowLayer as String: layer, kCGWindowNumber as String: number, kCGWindowBounds as String: CGRect(x: 0, y: 0, width: width, height: height).dictionaryRepresentation]
+        }
+        func isOpen(_ windows: [[String: Any]]) -> Bool { SystemDock.hasOverview(in: windows, besides: 9, screens: [CGSize(width: 1512, height: 982)]) }
+        return [("app xin chú ý không bị coi là Mission Control", !isOpen([window("Dock", 20, 1512, 982, 9), window("Dock", 20, 1512, 90), window("Safari", 1, 1512, 982)])),
+                ("nhận ra Mission Control", isOpen([window("WindowManager", 18, 1512, 982)]) && isOpen([window("Dock", 18, 1512, 982)]))]
+    }
     private func roomTest(_ check: (String, Bool) -> Void) {
+        for (name, isRight) in Self.overviewCases() { check(name, isRight) }
         func t(_ y: Double, _ h: Double, on: Bool = true, _ q: (Double, Double)? = nil) -> Double? { Room.target(CGRect(x: 0, y: y, width: 900, height: h), floor: 1000, limit: 860, on: on, fitted: q.map { (bottom: $0.0, original: $0.1) }) }
         check("cửa sổ phóng to dừng trên dock", t(30, 970) == 860 && t(500, 492) == 860)
         check("cửa sổ ở trên, hoặc kéo quá đáy thì để yên", t(100, 700) == nil && t(100, 820) == nil && t(400, 700) == nil && t(700, 300) == nil)

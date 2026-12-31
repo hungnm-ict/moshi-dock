@@ -49,7 +49,8 @@ final class Popup {
         guard let p = panel, let o = owner, s.width > 10 else { return }
         let f = o.screen.frame
         let x = (anchor - s.width / 2).clamped(f.minX + 8, f.maxX - s.width - 8)
-        p.setFrame(NSRect(x: x, y: o.panel.frame.minY + DockController.margin + o.state.height + 12, width: s.width, height: s.height), display: true); p.invalidateShadow()
+        let above = o.panel.frame.minY + DockController.margin + o.state.height + 12, ceiling = f.maxY - NSStatusBar.system.thickness - 4 - s.height
+        p.setFrame(NSRect(x: x, y: max(f.minY, min(above, ceiling)), width: s.width, height: s.height), display: true); p.invalidateShadow()
     }
     func close() {
         guard let p = panel else { return }

@@ -36,7 +36,8 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
     var ghost: Lifted?                   // biểu tượng đang cầm hoặc đang bay về chỗ
     var gone: [Gone] = []               // ô vừa bị bỏ, đang thu nhỏ
     var frame = 0
-    var primary = false     // dock chính, nơi thú ở
+    @ObservationIgnored var wide = 0.0
+    var primary = false    // dock chính, nơi thú ở
     var petHover: String?
     var aloft: String?
     var quiet = false       // đang mở bảng hoặc trình đơn, không hiện nhãn
@@ -94,7 +95,7 @@ final class DockController: NSObject {
         panel.title = "Moshi Dock"
         NotificationCenter.default.addObserver(self, selector: #selector(seen), name: NSWindow.didChangeOcclusionStateNotification, object: panel)
         let v = DockContainer(controller: self); panel.contentView = v
-        place(); rebuild()
+        rebuild(); place()
         panel.orderFrontRegardless()
         link = Beat(v) { [weak self] in self?.step($0) }
         checkCover(); sync()
@@ -118,7 +119,7 @@ final class DockController: NSObject {
     // MARK: Bố cục
 
     private var items: [DockItem] = []
-    private var before: (ws: String, widgets: [WidgetKind], size: Double)?
+    private var before: (ws: String, widgets: [WidgetKind], size: Double, zoom: Double, wide: Double)?
     func rebuild() {
         let ws = Store.shared.ws, was = state.slots, wasX0 = state.x0, wasR = state.x0 + state.total
         var out: [DockItem] = [.workspace] + ws.apps.map { .app($0) }
@@ -131,7 +132,7 @@ final class DockController: NSObject {
         out.append(.sep(2)); out += ws.folders.map { .folder($0) }; out.append(.trash)
         var ids = Set<String>(); items = out.filter { ids.insert($0.id).inserted }
         let vL = edgeL.v, vR = edgeR.v; edgeL = Slip(); edgeR = Slip(); layout()
-        let now = (ws: ws.id, widgets: ws.widgets, size: cfg.iconSize), ok = before.map { $0 == now } ?? false; before = now
+        let now = (ws: ws.id, widgets: ws.widgets, size: cfg.iconSize, zoom: cfg.magnifyOn ? cfg.magnify : 1, wide: Double(screen.frame.width)), ok = before.map { $0 == now } ?? false; before = now
         if ok, !Motion.reduced, state.reveal > 0.5 { edgeL.v = vL; edgeR.v = vR; slide(from: was, wasX0, wasR) } else { state.slips = [:]; state.gone = [] }
         wake()
     }
@@ -186,6 +187,7 @@ final class DockController: NSObject {
     }
     private func layout() {
         let W = screen.frame.width, pad = 9.0, m = cfg.magnifyOn && !Motion.reduced ? cfg.magnify - 1 : 0
+        state.wide = W
         let raw = items.reduce(0) { $0 + width($1) } + pad * 2
         let R0 = cfg.iconSize * 2.5
         let k = min(1, (W - 28) / (raw + m * R0)), R = R0 * k

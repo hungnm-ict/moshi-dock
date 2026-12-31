@@ -323,6 +323,7 @@ final class StageView: NSView {
     var stats: String { "dựng \(Self.built) lần, giờ cảnh \(Int(now)), \(isRunning ? "đang chạy" : "đứng yên")" }
 
     func show(_ spec: StageSpec, cars: Int, x: Double, y: Double, width: Double, run: Bool, low: Bool) {
+        guard spec.width >= 100 else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
         want = (spec, cars)
         if let s = stage, s.spec.theme == spec.theme, s.spec.height == spec.height, s.spec.scale == spec.scale, s.spec.rate == spec.rate {

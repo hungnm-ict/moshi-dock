@@ -14,7 +14,7 @@ Dock thay thế cho Mac, có 62 giao diện, 11 tiện ích và 8 bạn thú nu�
 
 </div>
 
-Dự án này sửa lại từ [Dock Studio](https://github.com/kiichingo/dock-studio) 1.2.1 của **kiichingo**. Phần cảnh động được viết lại cho nhẹ máy, thêm nhiều cảnh mới và chỉnh theo gu riêng.
+Dự án này sửa lại từ [Dock Studio](https://github.com/kiichingo/dock-studio) 1.2.1 của **kiichingo**. Phần cảnh động được viết lại cho nhẹ máy, thêm nhiều cảnh mới và chỉnh theo gu riêng. Các lỗi mà bản gốc đã sửa tới 1.2.4 cũng được sửa ở đây.
 
 ## Địa điểm
 

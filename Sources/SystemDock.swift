@@ -75,6 +75,20 @@ enum SystemDock {
         guard let a = CFArrayCreate(nil, &id, 1, nil), let d = (CGWindowListCreateDescriptionFromArray(a) as? [[String: Any]])?.first else { return false }
         return d[kCGWindowIsOnscreen as String] as? Bool ?? false
     }
+    static var isOverviewOpen: Bool {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return hasOverview(in: windows, besides: barID, screens: NSScreen.screens.map(\.frame.size))
+    }
+    static func hasOverview(in windows: [[String: Any]], besides bar: CGWindowID, screens: [CGSize]) -> Bool {
+        for window in windows {
+            let owner = window[kCGWindowOwnerName as String] as? String ?? "", layer = window[kCGWindowLayer as String] as? Int ?? 0
+            let number = (window[kCGWindowNumber as String] as? NSNumber)?.uint32Value ?? 0
+            guard ["Dock", "WindowManager"].contains(owner), layer >= 1, layer <= 20, number != bar else { continue }
+            guard let bounds = window[kCGWindowBounds as String] as? NSDictionary, let area = CGRect(dictionaryRepresentation: bounds) else { continue }
+            if screens.contains(where: { abs(area.width - $0.width) < 2 && area.height > $0.height * 0.8 }) { return true }
+        }
+        return false
+    }
 
     private static var guardian: Process?
     /// Tiến trình canh: nếu Moshi Dock bị tắt đột ngột thì nó trả Dock lại.

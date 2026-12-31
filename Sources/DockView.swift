@@ -7,7 +7,7 @@ private extension View {
     /// Trượt lên xuống khi dock ẩn hiện, áp cho cả ba lớp như nhau.
     func onDock(_ s: DockState) -> some View {
         let th = Store.shared.theme
-        return offset(y: (1 - s.reveal) * (s.height + 60)).opacity(s.reveal < 0.01 ? 0 : 1)
+        return frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading).offset(y: (1 - s.reveal) * (s.height + 60)).opacity(s.reveal < 0.01 ? 0 : 1)
             .environment(\.colorScheme, th.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light)).ignoresSafeArea()
     }
 }
@@ -86,14 +86,14 @@ struct DockView: Seen {
                 Image(nsImage: Apps.shared.icon(a.path)).resizable().interpolation(.high)
                     .frame(width: a.size, height: a.size).shadow(color: .black.opacity(a.mode == .held ? 0.35 : 0.2), radius: a.mode == .held ? 9 : 4, y: a.mode == .held ? 6 : 2)
                     .rotationEffect(.degrees(a.tilt)).opacity(a.alpha * (state.drag?.off == true ? 0.6 : 1)).position(x: a.x, y: H - a.y)
-                if state.drag?.off == true { Label1(text: tr("Bỏ khỏi Dock", "Remove from Dock")).fixedSize().position(x: a.x, y: H - a.y - a.size / 2 - 20) }
+                if state.drag?.off == true { Label1(text: tr("Bỏ khỏi Dock", "Remove from Dock")).fixedSize().position(x: Label1.inside(state.wide, tr("Bỏ khỏi Dock", "Remove from Dock"), a.x), y: H - a.y - a.size / 2 - 20) }
             } else if let d = state.drag {        // máy bật Giảm chuyển động
                 VStack(spacing: 6) {
                     if d.off { Label1(text: tr("Bỏ khỏi Dock", "Remove from Dock")) }
                     Image(nsImage: Apps.shared.icon(d.path)).resizable().frame(width: 58, height: 58).opacity(d.off ? 0.6 : 1)
                 }.fixedSize().position(x: d.at.x, y: H - d.at.y - (d.off ? 14 : 0))
             } else if let h = state.hovered, !state.quiet, let s = state.slots.first(where: { $0.id == h }), let t = label(s.item) {
-                Label1(text: t).fixedSize().position(x: s.x + s.w / 2, y: H - M - max(state.height, s.icon + 12) - 22)
+                Label1(text: t).fixedSize().position(x: Label1.inside(state.wide, t, s.x + s.w / 2), y: H - M - max(state.height, s.icon + 12) - 22)
             }
         }.onDock(state)
     }
@@ -112,12 +112,16 @@ struct DockView: Seen {
 struct PetName: Seen {
     var state: DockState
     var seen: some View {
-        if let id = state.petHover, state.frame >= 0, let a = Pets.shared.actor(id), let d = Pets.shared.data(id) { Label1(text: "\(d.name): \((Pets.shared.mood[id] ?? "").lowercased())").fixedSize().position(x: a.x, y: DockController.windowH - a.ground - a.y - 62 * Pets.shared.scale(a, state.k)) }
+        if let id = state.petHover, state.frame >= 0, let a = Pets.shared.actor(id), let d = Pets.shared.data(id) { let t = "\(d.name): \((Pets.shared.mood[id] ?? "").lowercased())"; Label1(text: t).fixedSize().position(x: Label1.inside(state.wide, t, a.x), y: DockController.windowH - a.ground - a.y - 62 * Pets.shared.scale(a, state.k)) }
     }
 }
 
 struct Label1: Seen {
     var text: String
+    static func inside(_ wide: Double, _ text: String, _ center: Double) -> Double {
+        let half = (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12.5, weight: .medium)]).width / 2 + 17
+        return wide > half * 2 ? center.clamped(half, wide - half) : center
+    }
     var seen: some View {
         Text(text).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white).lineLimit(1)
             .padding(.horizontal, 11).padding(.vertical, 5)
@@ -150,9 +154,9 @@ struct SlotView: Seen {
                 .opacity(state.drag?.path == p || (state.ghost?.path == p && state.ghost?.mode == .landing) ? 0.001 : 1)
                 .overlay(alignment: .bottom) {
                     if let r = Apps.shared.info(p) {
-                        let front = r.pid == Apps.shared.frontPID
-                        DockShape(radius: 2 * state.k).fill(front ? theme.accent : theme.ink.opacity(0.75))
-                            .frame(width: (front ? 12 : 4) * state.k, height: 4 * state.k).padding(.bottom, 4 * state.k)
+                        let front = r.pid == Apps.shared.frontPID, dot = max(4 * state.k, min(3, 8 * state.k))
+                        DockShape(radius: dot / 2).fill(front ? theme.accent : theme.ink.opacity(0.75))
+                            .frame(width: front ? dot * 3 : dot, height: dot).padding(.bottom, 4 * state.k)
                             .animation(.snappy(duration: 0.25), value: front)
                     }
                 }
@@ -169,8 +173,9 @@ struct SlotView: Seen {
             .padding(.bottom, bottomPad + (state.bounce[slot.id] ?? 0))
     }
     private func badge(_ t: String) -> some View {
-        Text(t).font(.system(size: 11 * state.k, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 5 * state.k)
-            .frame(minWidth: 18 * state.k, minHeight: 18 * state.k).background(Color(hex: 0xE5372B), in: Capsule()).fixedSize().offset(x: 3, y: -2)
+        let size = max(slot.icon / 46, min(1, slot.icon / 32))
+        return Text(t).font(.system(size: 11 * size, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 5 * size)
+            .frame(minWidth: 18 * size, minHeight: 18 * size).background(Color(hex: 0xE5372B), in: Capsule()).fixedSize().offset(x: 3 * size, y: -2 * size)
     }
 }
 
