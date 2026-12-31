@@ -8,6 +8,7 @@ struct StageSpec: Equatable {
     var height: Double
     var scale: Double
     var rate: Float
+    var air: Air? = nil
 }
 
 @MainActor final class Stage {
@@ -27,13 +28,17 @@ struct StageSpec: Equatable {
         w = spec.width; h = spec.height; k = spec.scale; radius = spec.radius * spec.scale
         top = Scene.head * k; bot = top + h; into = root
         root.anchorPoint = .zero; root.bounds = CGRect(x: 0, y: 0, width: w, height: bot); root.masksToBounds = true
-        switch spec.theme {
-        case .caphe: caphe()
-        case .tet: tet()
-        case .tau: tau()
-        case .sapa: sapa()
-        case .hanoi: hanoi()
-        default: if Mural.ids.contains(spec.theme) { mural() } else { band(0) }
+        Tone.with(spec.air) {
+            if let air = spec.air { heavens(air) }
+            switch spec.theme {
+            case .caphe: caphe()
+            case .tet: tet()
+            case .tau: tau()
+            case .sapa: sapa()
+            case .hanoi: hanoi()
+            default: if Mural.ids.contains(spec.theme) { mural() } else { band(0) }
+            }
+            if let air = spec.air { weather(air) }
         }
     }
 
@@ -47,12 +52,12 @@ struct StageSpec: Equatable {
     func band(_ part: Int) { into.addSublayer(plate(part)) }
     private func plate(_ part: Int) -> CALayer {
         let w = w, h = h, k = k, th = Theme.all[spec.theme]!, shape = DockShape(radius: radius), l = CALayer()
-        l.contents = Snap(Canvas { g, _ in Pen.framed(g, w, h, k) { Pen(g: $0, w: w, h: h, k: k, t: 0, cars: 0, shape: shape, part: part).draw(th) } }.frame(width: w, height: bot), 2).cgImage
+        l.contents = Tone.with(spec.air) { Snap(Canvas { g, _ in Pen.framed(g, w, h, k) { Pen(g: $0, w: w, h: h, k: k, t: 0, cars: 0, shape: shape, part: part).draw(th) } }.frame(width: w, height: bot), 2).cgImage }
         l.anchorPoint = .zero; l.frame = root.bounds; return l
     }
 
     @discardableResult func sprite(_ key: String, _ f: CGRect, _ x: Double, _ y: Double, frames n: Int = 1, every sec: Double = 1, off: Double = 0, _ paint: @escaping (GraphicsContext, Double) -> Void) -> CALayer {
-        let cw = f.width.rounded(.up) + 2, ch = f.height.rounded(.up) + 2, id = "\(key)|\(n)|\((k * 1000).rounded())|\(cw)x\(ch)"
+        let cw = f.width.rounded(.up) + 2, ch = f.height.rounded(.up) + 2, id = "\(key)|\(n)|\((k * 1000).rounded())|\(cw)x\(ch)\(Tone.tag)"
         let sheet = Stage.sheets[id] ?? {
             let img = Snap(Canvas { g, _ in
                 for i in 0..<n { g.scoped { l in l.clip(to: box(Double(i) * cw, 0, cw, ch)); l.translateBy(x: Double(i) * cw + 1 - f.minX, y: 1 - f.minY); paint(l, Double(i) / Double(n)) } }
@@ -98,9 +103,9 @@ struct StageSpec: Equatable {
             let i = Snap(Canvas { g, _ in g.fill(oval(64, 64, 64, 64), with: .radialGradient(Gradient(colors: [.white, .white.opacity(0)]), center: pt(64, 64), startRadius: 0, endRadius: 64)) }.frame(width: 128, height: 128), 1).cgImage
             Stage.sheets[id] = i; return i
         }()
-        let l = CALayer(), span = w + width * 2; l.contents = img; l.bounds = CGRect(x: 0, y: 0, width: width * 2, height: width * 2 * flat); l.position = CGPoint(x: 0, y: y); into.addSublayer(l)
+        let l = CALayer(), span = w + width * 2, dim = 1 - 0.62 * Tone.dark; l.contents = img; l.bounds = CGRect(x: 0, y: 0, width: width * 2, height: width * 2 * flat); l.position = CGPoint(x: 0, y: y); into.addSublayer(l)
         loop(l, "position.x", span / speed, off: off, [-width, w + width])
-        sampled(l, "opacity", span / speed, off: off, 40) { alpha(-width + $0 * span) }
+        sampled(l, "opacity", span / speed, off: off, 40) { dim * alpha(-width + $0 * span) }
     }
 
     func puffs(_ n: Int, _ x: Double, _ y: Double, _ sec: Double, _ color: UInt32, _ r0: Double, _ r1: Double, _ alpha: Double, _ wide: Double, _ at: (Double) -> CGPoint) {
@@ -199,6 +204,7 @@ struct StageSpec: Equatable {
         band(2)
         if !small {
             for (x, f) in [(0.215, false), (0.255, true), (0.555, false), (0.835, true)] {
+                if Tone.air != nil { for d in [-10.5, 9.5] { pulse(x * w + (f ? -d : d) * 0.88 * k, base - 14 * k, 13, 0xFFB24E, 0.5, 0.72, 2.6, hash(Int(x * 1000), Int(d) + 20)) }; pulse(x * w, base, 30, 0xFFB24E, 0.24, 0.34, 3.4, x, flat: 0.2) }
                 puffs(6, x * w + (f ? 4 : -4) * k, base - 28 * k, 1 / 0.13, 0xFFFFFF, 1.4 * k, 5 * k, 0.42, 1.2) { CGPoint(x: (7 * $0 + 1.6 * sin($0 * 6)) * k, y: -22 * $0 * k) }
             }
             for n in 0..<3 {
@@ -240,10 +246,18 @@ struct StageSpec: Equatable {
             fog(W, 0.055, top - (4 + 18 * hash(i, 4)) * k, 5 * (0.6 + hash(i, 1)) * k, hash(i) * w / (w + W * 2)) { x in 0.6 * min(1, max(0, min(x, self.w - x) - self.radius) / W) }
         }
         band(2)
-        if !small { mirror("khue", Art.khue, w * 0.105, 1, 0.2, Art.khueVan); mirror("khue", Art.khue, w * 0.895, 0.9, 0.2, Art.khueVan); mirror("huc", Art.huc, w * 0.27, 1, 0.42, Art.theHuc) }
+        if !small { mirror("khue", Art.khue, w * 0.105, 1, 0.2, Art.khueVan); mirror("cotco", Art.cotco, w * 0.895, 0.98, 0.2, Art.flagTower); mirror("huc", Art.huc, w * 0.27, 1, 0.42, Art.theHuc) }
         mirror("tower", Art.turtleFrame, w * 0.5, small ? 0.9 : 1.12, 0.5, Art.turtleTower)
         ripples(80, 0xE4F4D0, 0.22, 4); ripples(30, 0x1E4634, 0.3, 2)
         band(3)
+        if Tone.air != nil {
+            pulse(w * 0.5, top - 20 * k, 40, 0xFFC26A, 0.26, 0.36, 7); pulse(w * 0.5, top + 14 * k, 34, 0xFFC26A, 0.2, 0.3, 5, 0.4, flat: 0.5)
+            if !small {
+                pulse(w * 0.27 - 14 * k, top - 10 * k, 74, 0xFF6A3A, 0.24, 0.34, 6, 0.2, flat: 0.34); pulse(w * 0.27 - 14 * k, top + 9 * k, 74, 0xFF6A3A, 0.22, 0.34, 5, 0.6, flat: 0.16)
+                pulse(w * 0.105, top - 26 * k, 34, 0xFFB45A, 0.24, 0.34, 8, 0.5); pulse(w * 0.895, top - 22 * k, 34, 0xFFB45A, 0.18, 0.26, 8, 0.1)
+                for (n, x) in [0.70, 0.735, 0.835].enumerated() { let X = x * w + (n == 1 ? -6.3 : 6.3) * k; pulse(X, top - 34 * k, 15, 0xFFD98A, 0.7, 0.85, 5, Double(n) * 0.3); pulse(X, top - 1 * k, 26, 0xFFD98A, 0.3, 0.38, 5, Double(n) * 0.3, flat: 0.16) }
+            }
+        }
         if !small {
             sprite("flag", scaled(CGRect(x: -1, y: -3, width: 18, height: 16), k), w * 0.895, top - 62 * k, frames: 36, every: 2 * .pi / 4) { g, u in flag(g, k, u * 2 * .pi) }
             let f = Art.flowerFrame, z = 0.86 * k

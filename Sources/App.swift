@@ -7,7 +7,7 @@ import SwiftUI
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--guard"), a.count > i + 1, let p = pid_t(a[i + 1]) { SystemDock.runGuard(p) }
         if let i = a.firstIndex(of: "--scene-sheet") { MainActor.assumeIsolated { SceneSheet.write(a[i + 1], Double(a[i + 2])!, a[(i + 3)...].compactMap(ThemeID.init)) }; return }
-        if let i = a.firstIndex(of: "--stage-sheet") { MainActor.assumeIsolated { SceneSheet.stage(a[i + 1], a[i + 3].split(separator: ",").compactMap { Double($0) }, ThemeID(rawValue: a[i + 2])!) }; return }
+        if let i = a.firstIndex(of: "--stage-sheet") { MainActor.assumeIsolated { SceneSheet.stage(a[i + 1], a[i + 3].split(separator: ",").compactMap { Double($0) }, ThemeID(rawValue: a[i + 2])!, a.dropFirst(i + 4).compactMap(Skies.parse)) }; return }
         if let i = a.firstIndex(of: "--low-sheet") { MainActor.assumeIsolated { SceneSheet.low(a[i + 1]) }; return }
         if let i = a.firstIndex(of: "--pet-panel") { MainActor.assumeIsolated { SceneSheet.panel(a[i + 1]) }; return }
         if let i = a.firstIndex(of: "--tile-sheet") { MainActor.assumeIsolated { TileSheet.write(a[i + 1], ThemeID(rawValue: a[i + 2])!) }; return }
@@ -51,11 +51,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main); term?.setEventHandler { RunLoop.main.perform { NSApp.terminate(nil) } /* ngoài hàng đợi chính, để còn chờ được video chốt tệp */ }; term?.resume()
         Pulse.at("đọc cấu hình"); let store = Store.shared; Pulse.lighten(&store.config)
         Pulse.at("ẩn Dock macOS"); if store.config.replaceDock { SystemDock.hide() } else { SystemDock.restore() }
-        Pulse.at("dựng dock"); Pulse.remember(); buildDocks(); Pulse.at("thanh menu"); buildMenuBar()
+        Pulse.at("dựng dock"); Pulse.remember(); Skies.shared.tick(); buildDocks(); Pulse.at("thanh menu"); buildMenuBar()
         var lastKey = key(), lastScreens = store.config.allScreens, lastWs = store.ws, lastLook = "\(store.config.theme) \(store.config.iconSize)"
         store.onChange = { [weak self] in
             DispatchQueue.main.async {
                 guard let self else { return }
+                Skies.shared.tick()
                 if store.config.allScreens != lastScreens { lastScreens = store.config.allScreens; self.buildDocks() }
                 let look = "\(store.config.theme) \(store.config.iconSize)"; if look != lastLook { lastLook = look; self.purgeSoon() }
                 let k = self.key(); if k != lastKey { lastKey = k
@@ -98,7 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         every(3) { if self.uses(.system) { SystemStats.shared.tick() } }
         every(2) { if self.uses(.music), !self.fakeMouse || ProcessInfo.processInfo.environment["DOCK_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["DOCK_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
         every(1.5) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
-        every(30) { [weak self] in self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
+        every(30) { [weak self] in Skies.shared.tick(); self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
         Pulse.at("tiện ích, thùng rác, nhạc"); refreshWidgets(); Trash.shared.tick(); _ = Music.shared; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }
         Apps.shared.setBadges(store.config.badges)
         Focus.shared.onFinish = { [weak self] in

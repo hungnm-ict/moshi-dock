@@ -20,7 +20,7 @@ struct DockBack: Seen {
         ZStack(alignment: .topLeading) {
             Color.clear
             do {
-                Scene(theme: th, w: max(1, state.total), h: state.height, k: state.k, x0: state.x0, still: true).offset(x: state.x0, y: DockController.windowH - DockController.margin - state.height - Scene.head * state.k)
+                Scene(theme: th, w: max(1, state.total), h: state.height, k: state.k, x0: state.x0, still: true, air: Skies.shared.air(th.id)).offset(x: state.x0, y: DockController.windowH - DockController.margin - state.height - Scene.head * state.k)
             }
         }.onDock(state)
     }
@@ -33,7 +33,7 @@ struct DockLive: Seen {
         ZStack(alignment: .topLeading) {
             Color.clear
             if Scene.moves(th.id) {
-                StageHost(spec: StageSpec(theme: th.id, radius: th.radius, width: state.restW, height: state.height, scale: k, rate: Store.shared.config.smooth.rate),
+                StageHost(spec: StageSpec(theme: th.id, radius: th.radius, width: state.restW, height: state.height, scale: k, rate: Store.shared.config.smooth.rate, air: Skies.shared.air(th.id)),
                           cars: Apps.shared.running.count, x: state.x0, y: y, width: state.total, run: state.run, low: Store.shared.config.rise == .bar || Store.shared.config.rise == .auto && state.under)
             }
             if th.id == .dan {

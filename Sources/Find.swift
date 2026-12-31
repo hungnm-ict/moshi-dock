@@ -36,6 +36,7 @@ struct Finding: Identifiable {
             Finding(id: "hide", tab: .dock, names: ("Ẩn hiện", "Visibility"), words: "tự ẩn auto hide luôn hiện always né avoid"),
             Finding(id: "rise", tab: .dock, names: ("Cảnh nhô lên trên dock", "Scene above the dock"), words: "cao thấp tall theme che"),
             Finding(id: "motion", tab: .dock, names: ("Cảnh chuyển động", "Moving scenes"), words: "animation cpu pin battery"),
+            Finding(id: "realTime", tab: .dock, names: ("Thành phố theo giờ thật", "Cities in real time"), words: "thời tiết weather mưa rain đêm night ngày day giờ hour tokyo london"),
             Finding(id: "smooth", tab: .dock, names: ("Độ mượt của cảnh và thú", "Smoothness of scenes and pets"), words: "fps cpu pin battery"),
             Finding(id: "screens", tab: .dock, names: ("Hiện trên mọi màn hình", "Show on all displays"), words: "monitor phụ external"),
             Finding(id: "running", tab: .dock, names: ("Hiện ứng dụng đang mở chưa ghim", "Show running apps that are not pinned"), words: "app"),

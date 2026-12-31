@@ -8,6 +8,7 @@ struct Scene: Seen {
     var x0 = 0.0
     var t = 60.0, cars = 5
     var still = false           // chỉ vẽ nền đứng yên, phần động do DockLive vẽ
+    var air: Air? = nil
     static func moves(_ id: ThemeID) -> Bool { ![.kinh, .suong, .muc, .phienda, .dan, .khay].contains(id) }
 
     var seen: some View {
@@ -20,7 +21,7 @@ struct Scene: Seen {
                 case .muc: shape.fill(Color(hex: 0x0D0E10)).overlay(shape.strokeBorder(.white.opacity(0.09)))
                 default:
                     // Hoạ tiết đứng yên theo màn hình, chỉ khuôn dock nở ra nên không phải vẽ lại khi phóng to.
-                    Backdrop.image(theme.id, k, h, wide: w > Self.small || x0 != 0)
+                    Tone.with(air) { Backdrop.image(theme.id, k, h, wide: w > Self.small || x0 != 0) }
                         .frame(width: w > Self.small || x0 != 0 ? 3400 : Self.small, height: h).offset(x: -x0.rounded(.down)).frame(width: w, alignment: .topLeading).clipShape(shape)
                 }
             }
@@ -47,7 +48,7 @@ struct Backdrop: Seen {
     static func purge() { cache = [] }
     /// Vẽ một lần thành ảnh. Nền có hàng nghìn nét (mũi len, vảy sóng), để GPU vẽ lại mỗi khung hình thì cảnh bị chậm.
     @MainActor static func image(_ id: ThemeID, _ k: Double, _ h: Double, wide: Bool = true) -> Image {
-        let key = "\(id.rawValue) \((k * 200).rounded()) \((h * 2).rounded()) \(wide)"
+        let key = "\(id.rawValue)\(Tone.tag) \((k * 200).rounded()) \((h * 2).rounded()) \(wide)"
         if let c = cache.first(where: { $0.key == key }) { return c.img }
         guard var c = shot(id, k, h, wide ? 3400 : Scene.small) else { return Image(systemName: "square") }
         if !wide { // chép riêng đoạn đầu, không giữ lại ảnh lớn

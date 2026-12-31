@@ -5,7 +5,7 @@ enum Mural {
     static let cities: [ThemeID] = [.bacgiang, .tokyo, .singapore, .london, .thuonghai]
     static let games: [ThemeID] = [.hamquy, .luuday, .anhhung, .longdat, .khoivuong]
     static let ids = Set(cities + games)
-    private static let focus: [ThemeID: Double] = [.bacgiang: 0.3, .tokyo: 0.36, .singapore: 0.42, .london: 0.36, .thuonghai: 0.62, .hamquy: 0.5, .luuday: 0.42, .anhhung: 0.3, .longdat: 0.3, .khoivuong: 0.32]
+    private static let focus: [ThemeID: Double] = [.bacgiang: 0.3, .tokyo: 0.36, .singapore: 0.42, .london: 0.36, .thuonghai: 0.62, .hamquy: 0.5, .luuday: 0.5, .anhhung: 0.5, .longdat: 0.5, .khoivuong: 0.5]
 
     static func span(_ L: Double) -> Double { max(L, 980) }
     static func shift(_ id: ThemeID, _ L: Double) -> Double { (span(L) - L) * (focus[id] ?? 0.5) }
@@ -20,8 +20,8 @@ enum Mural {
         case .hamquy: hamquySky(i, L)
         case .luuday: luudaySky(i, L)
         case .anhhung: anhhungSky(i, L)
-        case .longdat: longdatSky(i, L)
-        case .khoivuong: khoivuongSky(i, L)
+        case .longdat: longdatSky(i, L); terrariaCenter(i, L * 0.5)
+        case .khoivuong: khoivuongSky(i, L); craftCenter(i, L * 0.5)
         default: break
         }
     }
@@ -35,7 +35,7 @@ enum Mural {
         case .hamquy: hamquyGround(i, L, H)
         case .luuday: luudayGround(i, L, H)
         case .anhhung: anhhungGround(i, L, H)
-        case .longdat: longdatGround(i, L, H)
+        case .longdat: longdatGround(i, L, H); terrariaDeep(i, L, H)
         case .khoivuong: khoivuongGround(i, L, H)
         default: break
         }
@@ -61,15 +61,17 @@ enum Mural {
 
     static func water(_ i: Ink, _ L: Double, _ H: Double, _ cs: [UInt32], _ lights: [UInt32], _ s: Int) {
         i.v(i.r(0, 0, L, H), cs)
-        for j in 0..<Int(L / 26) {
-            let x = L * hash(j, s), c = lights[j % lights.count], n = 3 + Int(4 * hash(j, s + 1))
-            for q in 0..<n { let W = (9 + 12 * hash(q, j + s)) * (1 - Double(q) / Double(n + 2)); i.f(i.r(x - W / 2 + 3 * (hash(q, j) - 0.5), 2 + Double(q) * 4.2, W, 0.9, 0.45), c, 0.34 * (1 - Double(q) / Double(n))) }
-        }
+        let shine = Tone.air == nil ? 0.34 : 0.14 + 0.3 * Tone.dark, glints = Tone.dark > 0.5 && s != 13 ? [0xFFD890, 0xFFB45A, 0xBFE4FF] : lights
+        Tone.light { for j in 0..<Int(L / 26) {
+            let x = L * hash(j, s), c = glints[j % glints.count], n = 3 + Int(4 * hash(j, s + 1))
+            for q in 0..<n { let W = (9 + 12 * hash(q, j + s)) * (1 - Double(q) / Double(n + 2)); i.f(i.r(x - W / 2 + 3 * (hash(q, j) - 0.5), 2 + Double(q) * 4.2, W, 0.9, 0.45), c, shine * (1 - Double(q) / Double(n))) }
+        } }
         for j in 0..<Int(L / 13) { let W = 14 + 40 * hash(j, s + 5), y = 5 + pow(hash(j, s + 6), 0.9) * (H - 8); i.f(i.r(L * hash(j, s + 7), y, W, 0.6, 0.3), 0xFFFFFF, 0.1) }
     }
     static func windows(_ i: Ink, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ dx: Double, _ dy: Double, _ ww: Double, _ wh: Double, _ cs: [UInt32], _ p: Double, _ s: Int, _ a: Double = 0.9) {
         let nx = max(1, Int(w / dx)), pad = (w - Double(nx) * dx + dx - ww) / 2; var yy = y, r = 0
-        while yy + wh <= y + h { for q in 0..<nx where hash(q + r * 31, s) < p { i.f(i.r(x + pad + Double(q) * dx, yy, ww, wh), cs[Int(hash(q + r * 17, s + 3) * Double(cs.count))], a) }; yy += dy; r += 1 }
+        func fill() { while yy + wh <= y + h { for q in 0..<nx where hash(q + r * 31, s) < p { i.f(i.r(x + pad + Double(q) * dx, yy, ww, wh), cs[Int(hash(q + r * 17, s + 3) * Double(cs.count))], a) }; yy += dy; r += 1 } }
+        if Tone.dark > 0.35 { Tone.light(fill) } else { fill() }
     }
     static func block(_ i: Ink, _ x: Double, _ w: Double, _ H: Double, _ cs: [UInt32], _ win: [UInt32], _ p: Double, _ s: Int, top: Int = 0) {
         let q: Path = switch top {
@@ -155,7 +157,7 @@ enum Mural {
         } }
     }
     static func tokyoSky(_ i: Ink, _ L: Double) {
-        i.f(oval(L * 0.345, -33, 27, 27), 0xFF7A66, 0.9)
+        if Tone.air == nil { i.f(oval(L * 0.345, -33, 27, 27), 0xFF7A66, 0.9) }
         i.at(L * 0.3, 1, 1.12) {
             let f = SVG.path("M-104 0 C-62 -7 -34 -30 -13 -46 C-9 -48 -5 -46.6 -2 -47.4 C3 -48.4 8 -48 12 -46 C34 -30 62 -7 104 0 Z"); i.v(f, [0x8E88C8, 0x9F8AC0, 0xD9A4BE])
             i.clip(f) { i.f("M-40 -50 L40 -50 L30 -31 L24 -35 L18 -26 L11 -34 L4 -24 L-3 -34 L-10 -27 L-16 -35 L-24 -27 L-30 -31 Z", 0xFFFFFF, 0.96); i.f("M12 -48 L40 -26 L30 -31 L24 -35 L18 -26 L13 -34 Z", 0xC9CBF0, 0.7) }
@@ -305,6 +307,7 @@ extension Pen {
         guard part != Pen.floor else { return }
         Art.wide(g, tag + "up", CGRect(x: d, y: -64, width: L, height: 67), -d * k, top, k, keep: small) { Mural.sky(id, $0, V) }
         if live, id == .bacgiang { g.withCGContext { c in c.translateBy(x: (Mural.peak * V - d) * k, y: top); c.scaleBy(x: k, y: k); Mural.bacgiangStill(Ink(c: c)) } }
+        if live, !Mural.cast(id).isEmpty { g.withCGContext { c in c.translateBy(x: (0.5 * V - d) * k, y: top); c.scaleBy(x: k, y: k); Mural.castStill(id, Ink(c: c)) } }
     }
 
     func thanchi() {

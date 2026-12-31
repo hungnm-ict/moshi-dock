@@ -2,7 +2,7 @@ import SwiftUI
 
 extension Color {
     init(hex: UInt32, _ a: Double = 1) {
-        self.init(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, opacity: a)
+        let c = Tone.rgb(hex); self.init(.sRGB, red: c.x, green: c.y, blue: c.z, opacity: a)
     }
 }
 

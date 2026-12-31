@@ -50,14 +50,14 @@ enum SceneSheet {
         let v = VStack(spacing: 6) { ForEach(ids) { id in Scene(theme: Theme.all[id]!, w: Double(ProcessInfo.processInfo.environment["DOCK_W"] ?? "") ?? 1720, h: 54, k: 0.76, t: t, cars: 8) } }.padding(10).background(Color(hex: 0x7896AA))
         let r = Snap(v, 2); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
-    @MainActor static func stage(_ path: String, _ times: [Double], _ id: ThemeID) {
+    @MainActor static func stage(_ path: String, _ times: [Double], _ id: ThemeID, _ airs: [Air] = []) {
         let w = Double(ProcessInfo.processInfo.environment["DOCK_W"] ?? "") ?? 1400, k = 1.0, h = 79.0, H = Scene.head * k + h + 10, all = H * Double(times.count + 1), th = Theme.all[id]!
         let root = CALayer(); root.isGeometryFlipped = true; root.bounds = CGRect(x: 0, y: 0, width: w, height: all); root.anchorPoint = .zero; root.backgroundColor = CGColor(srgbRed: 0.47, green: 0.59, blue: 0.67, alpha: 1)
         func put(_ v: some View, _ y: Double) { let l = CALayer(); l.contents = Snap(v, 2).cgImage; l.anchorPoint = .zero; l.frame = CGRect(x: 0, y: y, width: w, height: Scene.head * k + h); root.addSublayer(l) }
         put(Scene(theme: th, w: w, h: h, k: k, t: times[0], cars: 5), 0)
         for (i, t) in times.enumerated() {
-            let y = H * Double(i + 1); put(Scene(theme: th, w: w, h: h, k: k, still: true), y)
-            let s = Stage(StageSpec(theme: id, radius: th.radius, width: w, height: h, scale: k, rate: 30), cars: 5).root; s.position = CGPoint(x: 0, y: y); s.speed = 0; s.timeOffset = t; root.addSublayer(s)
+            let y = H * Double(i + 1), air = airs.indices.contains(i) ? airs[i] : nil; put(Scene(theme: th, w: w, h: h, k: k, still: true, air: air), y)
+            let s = Stage(StageSpec(theme: id, radius: th.radius, width: w, height: h, scale: k, rate: 30, air: air), cars: 5).root; s.position = CGPoint(x: 0, y: y); s.speed = 0; s.timeOffset = t; root.addSublayer(s)
         }
         let W = Int(w * 2), T = Int(all * 2), dev = MTLCreateSystemDefaultDevice()!, d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: W, height: T, mipmapped: false); d.usage = [.renderTarget, .shaderRead]; d.storageMode = .shared
         let tex = dev.makeTexture(descriptor: d)!, r = CARenderer(mtlTexture: tex, options: [kCARendererColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])

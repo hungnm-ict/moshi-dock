@@ -72,6 +72,7 @@ struct Config: Codable {
     var showLabels = true
     var smooth = Smooth.calm
     var motion = true
+    var realTime = true
     var rise = Rise.auto
     var language = Language.vi
     var showOtherRunning = true

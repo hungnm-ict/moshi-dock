@@ -6,7 +6,7 @@ import SwiftUI
 
 struct Ink {
     let c: CGContext
-    private func cg(_ h: UInt32, _ a: Double) -> CGColor { CGColor(srgbRed: Double(h >> 16 & 255) / 255, green: Double(h >> 8 & 255) / 255, blue: Double(h & 255) / 255, alpha: a) }
+    private func cg(_ h: UInt32, _ a: Double) -> CGColor { let c = Tone.rgb(h); return CGColor(srgbRed: c.x, green: c.y, blue: c.z, alpha: a) }
     func f(_ p: Path, _ h: UInt32, _ a: Double = 1) { c.addPath(p.cgPath); c.setFillColor(cg(h, a)); c.fillPath() }
     func f(_ s: String, _ h: UInt32, _ a: Double = 1) { f(SVG.path(s), h, a) }
     func s(_ p: Path, _ h: UInt32, _ w: Double, _ a: Double = 1) { c.addPath(p.cgPath); c.setStrokeColor(cg(h, a)); c.setLineWidth(w); c.setLineCap(.round); c.setLineJoin(.round); c.strokePath() }
@@ -39,7 +39,7 @@ enum Art {
         g.scoped { l in l.opacity = alpha; l.translateBy(x: x, y: y); if rot != 0 { l.rotate(by: .radians(rot)) }; l.scaleBy(x: flip ? -z : z, y: z); l.draw(img, in: frame) }
     }
     static func sprite(_ key: String, _ frame: CGRect, _ z: Double, _ paint: (Ink) -> Void) -> CGImage {
-        let id = "\(key)|\(Int(z * 200))"
+        let id = "\(key)|\(Int(z * 200))\(Tone.tag)"
         if let i = cache[id] { return i }
         let i = render(frame, z * 2, paint); cache[id] = i; return i
     }
