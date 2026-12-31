@@ -171,16 +171,16 @@ private final class FarWindow: NSWindow {
         let s = Store.shared, kinds: [WidgetKind] = [.music, .calendar, .weather, .clock, .pet, .system], q = 58.0 / 46, H = 79.0
         let apps = ["/System/Library/CoreServices/Finder.app", "/Applications/Google Chrome.app", "/System/Applications/Calendar.app", "/System/Applications/Notes.app"]
         fill(); let v = VStack(spacing: 10) { ForEach(ThemeID.allCases, id: \.self) { id in
-            let t = Theme.all[id]!, W = 116 + 66 * 4 + kinds.reduce(0) { $0 + WidgetKind.width($1.natural) * q + 6 } + 18
+            let t = Theme.all[id]!, W = 58 + 66 * 4 + kinds.reduce(0) { $0 + WidgetKind.width($1.natural) * q + 6 } + 18
             ZStack(alignment: .bottomLeading) {
                 DockStrip(id: id, W: W, H: H, k: 1).frame(width: W, alignment: .leading)
                 HStack(alignment: .bottom, spacing: 0) {
-                    ForEach([false, true], id: \.self) { SpaceMark(symbol: "chevron.left.forwardslash.chevron.right", theme: t, side: 46.4, isLit: $0).padding(.horizontal, 5.8).padding(.bottom, 5.8) }
+                    SpaceMark(symbol: "chevron.left.forwardslash.chevron.right", theme: t, side: 46.4, isLit: false).padding(.horizontal, 5.8).padding(.bottom, 5.8)
                     ForEach(apps, id: \.self) { Image(nsImage: Apps.shared.icon($0)).resizable().frame(width: 58, height: 58).padding(.horizontal, 4) }
                     ForEach(kinds, id: \.self) { k in WidgetTile(kind: k, theme: t, k: q, span: k.natural).frame(width: WidgetKind.width(k.natural) * q, height: WidgetKind.tall * q).padding(.horizontal, 3).padding(.bottom, 2 * q) }
                 }.padding(.leading, 9).padding(.bottom, 12)
-            }.environment(\.colorScheme, t.scheme ?? (dark ? .dark : .light))
-        } }.padding(16).background(Color(hex: dark ? 0x2B333A : 0x8FA3AD))
+            }.frame(height: 150, alignment: .bottom).environment(\.colorScheme, t.scheme ?? (dark ? .dark : .light))
+        } }.padding(16)
         _ = s; let r = Snap(v, 1.6); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
     static func window(_ path: String, _ what: String, _ dark: Bool) {

@@ -1,4 +1,4 @@
-# Phím tắt "Dock Studio Ghi âm": có đầu vào thì Voice Memos bắt đầu ghi, không có thì dừng.
+# Phím tắt "Moshi Dock Ghi âm": có đầu vào thì Voice Memos bắt đầu ghi, không có thì dừng.
 # Chỉ dùng lệnh công khai; Shortcuts từ chối lệnh nội bộ như RCImportRecording (isDiscoverable = false).
 import plistlib,uuid
 def u(): return str(uuid.uuid4()).upper()

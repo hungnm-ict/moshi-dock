@@ -220,7 +220,7 @@ struct SourcePickers: Seen {
     @MainActor func install() async {
         note = ""
         guard let raw = Bundle.main.url(forResource: "nhap-ghi-am", withExtension: "shortcut") else { return }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dock-studio-phim-tat"), out = dir.appendingPathComponent(Self.name + ".shortcut")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("moshi-dock-phim-tat"), out = dir.appendingPathComponent(Self.name + ".shortcut")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); try? FileManager.default.removeItem(at: out)
         guard await Self.tool(["sign", "-i", raw.path, "-o", out.path]).0 == 0 else { note = tr("Không tạo được phím tắt. Máy cần đăng nhập iCloud để ký phím tắt.", "Could not create the shortcut. This Mac must be signed in to iCloud to sign it."); return }
         NSWorkspace.shared.open(out); timer?.invalidate()
@@ -231,7 +231,7 @@ struct SourcePickers: Seen {
     }
     /// Voice Memos tự ghi và tự lưu. Phím tắt có đầu vào thì bắt đầu, không có thì dừng.
     @MainActor func start() async -> Bool {
-        let f = FileManager.default.temporaryDirectory.appendingPathComponent("dock-studio-ghi.txt")
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent("moshi-dock-ghi.txt")
         guard ready, (try? Data("ghi".utf8).write(to: f)) != nil else { return false }
         return await Self.tool(["run", id, "-i", f.path], limit: 120).0 == 0      // lần đầu macOS hỏi quyền nên chờ lâu
     }

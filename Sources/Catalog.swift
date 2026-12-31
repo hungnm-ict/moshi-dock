@@ -75,7 +75,7 @@ struct Theme {
     /// Màu nhấn dùng trên thẻ tiện ích, nơi nền có thể khác hẳn nền dock.
     var tileAccent: Color {
         switch id {
-        case .caphe: Color(hex: 0xB04F22); case .gachbong: Color(hex: 0xB9482E);
+        case .caphe: Color(hex: 0xB04F22); case .gachbong: Color(hex: 0xB9482E); case .giangsinh: Color(hex: 0x2F7A4B)
         case .tet: .clear
         case .trieunguyen: Color(hex: 0xFFD96A)
         default: accent }

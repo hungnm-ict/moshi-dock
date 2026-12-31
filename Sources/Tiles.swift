@@ -55,7 +55,7 @@ struct Ring: Seen {
 }
 
 extension WidgetTile {
-    var sky: SymbolRenderingMode { theme.id == .muc || theme.scene && theme.scheme == .dark && theme.id != .caphe ? .multicolor : .monochrome }
+    var sky: SymbolRenderingMode { theme.id == .muc || theme.scene && theme.scheme == .dark && theme.id != .caphe && theme.id != .giangsinh ? .multicolor : .monochrome }
     private func two(_ a: String, _ b: String) -> some View {
         VStack(alignment: .leading, spacing: 1 * k) { Text(a).font(f(12.5, .semibold)); Text(b).font(f(11)).foregroundStyle(look.sub) }.minimumScaleFactor(0.75)
     }
