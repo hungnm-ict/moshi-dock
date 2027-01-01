@@ -115,11 +115,28 @@ enum Sprites {
             }
         }
         for item in wear {
+            if item == "headphones", eyes.count == 1 {
+                let k = (headWidth[kind] ?? cut.head[2]) / 78, x = eyes[0][0] + (pose == "walk" ? -27 : 27) * k, y = eyes[0][1]
+                let band = CGMutablePath(); band.move(to: CGPoint(x: x, y: y)); band.addQuadCurve(to: CGPoint(x: cut.head[0], y: cut.head[1]), control: CGPoint(x: x, y: cut.head[1] + 6 * k))
+                let cup = CGRect(x: x - 10 * k, y: y - 13 * k, width: 20 * k, height: 26 * k), shine = CGMutablePath()
+                shine.move(to: CGPoint(x: x - 5 * k, y: y - 5 * k)); shine.addQuadCurve(to: CGPoint(x: x - 5 * k, y: y + 5 * k), control: CGPoint(x: x - 7 * k, y: y))
+                c.saveGState(); c.setLineCap(.round)
+                for (path, color, width) in [(band, "#43261a", 9.6), (band, "#f08a7c", 5)] { c.addPath(path); c.setStrokeColor(paint(color)); c.setLineWidth(width * k); c.strokePath() }
+                c.setFillColor(paint("#f08a7c")); c.fillEllipse(in: cup); c.setStrokeColor(paint("#43261a")); c.setLineWidth(2.8 * k); c.strokeEllipse(in: cup)
+                c.addPath(shine); c.setStrokeColor(paint("#ffc2b6")); c.setLineWidth(2.4 * k); c.strokePath(); c.restoreGState()
+                continue
+            }
             guard let art = thing("wear-\(item)", 350, 375) else { continue }
             c.saveGState()
             if Closet.slot(item) == .face, eyes.count == 2 {
                 let k = hypot(eyes[1][0] - eyes[0][0], eyes[1][1] - eyes[0][1]) / 33
                 c.translateBy(x: (eyes[0][0] + eyes[1][0]) / 2, y: (eyes[0][1] + eyes[1][1]) / 2); c.rotate(by: tilt); c.scaleBy(x: k, y: k); c.translateBy(x: -60, y: -54)
+            } else if Closet.slot(item) == .face, let eye = eyes.first {
+                let k = (headWidth[kind] ?? cut.head[2]) / 78, isRight = pose == "walk", back = isRight ? -1.0 : 1, lens = 60 + back * 16.5
+                c.translateBy(x: eye[0], y: eye[1]); c.scaleBy(x: k, y: k); c.translateBy(x: -lens, y: -54)
+                c.setStrokeColor(paint("#3a2f45")); c.setLineWidth(3.2); c.setLineCap(.round)
+                c.move(to: CGPoint(x: lens + back * 13, y: 51)); c.addLine(to: CGPoint(x: lens + back * 27, y: 49)); c.strokePath()
+                c.clip(to: CGRect(x: isRight ? -10 : 60, y: -30, width: 70, height: 150))
             } else {
                 let k = (headWidth[kind] ?? cut.head[2]) / 78
                 c.translateBy(x: cut.head[0], y: cut.head[1]); c.rotate(by: tilt); c.scaleBy(x: k, y: k); c.translateBy(x: -60, y: -22)

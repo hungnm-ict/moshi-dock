@@ -3,13 +3,7 @@ import SwiftUI
 extension PetLayer {
     private static let native: [String: Double] = ["run": -1, "sleep": -1, "lie": -1, "hot": -1, "walk": 1]
 
-    static func sideways(_ kind: PetKind, isFast: Bool) -> String {
-        switch kind {
-        case .tabby: "walk"
-        case .calico, .octo: "run"
-        default: isFast ? "run" : "walk"
-        }
-    }
+    static func sideways(_ kind: PetKind, isFast: Bool) -> String { isFast && kind != .tabby ? "run" : "walk" }
 
     static func pose(_ a: PetActor) -> (name: String, flip: Double) {
         let name: String
