@@ -269,7 +269,7 @@ enum Script {
                 guard !Task.isCancelled else { return }
                 let got = await Still.take(id)
                 guard !Task.isCancelled, let self else { return }
-                Peek.log.notice("still \(got.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "none")")
+                Peek.log.notice("still: taken \(got != nil)")
                 if let got { self.still(got, of: name); return }
             }
         }
