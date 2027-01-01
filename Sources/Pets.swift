@@ -39,10 +39,12 @@ struct PetData: Codable, Identifiable, Equatable {
 final class PetActor: Identifiable {
     let beat = PetBeat()
     var drawn = 0.0
-    var isCalm: Bool { [.sit, .lie, .sleep, .idle, .show].contains(act) && v == 0 && y == 0 && hearts.isEmpty && sq.magnitude < 0.01 && left > 0.1 }
+    var isCalm: Bool { [.sit, .lie, .sleep, .idle, .show].contains(act) && v == 0 && y == 0 && hearts.isEmpty && sq.magnitude < 0.01 && pinch == 0 && lean == leanTo && left > 0.1 }
+    var isSideways: Bool { act == .walk || act == .run || act == .play && stance != .happy && still < 0.5 }
     enum Act { case idle, sit, lie, sleep, walk, run, eat, happy, held, fall, play, show }
     var show = "front", says: String?, dish: String?, visit: String?
-    var stance = Pose.Kind.stand, drawnPose = "", isWatching = false
+    var stance = Pose.Kind.stand, drawnPose = "", wasSideways = false
+    var still = 9.0, pinch = 0.0, lean = 0.0, leanTo = 0.0
     let id: String; let kind: PetKind
     var x = 0.0, y = 0.0, vy = 0.0, goal = 0.0        // y là khoảng cách tới mặt đất
     var v = 0.0                                       // vận tốc ngang thật, đổi dần nên không giật
@@ -162,7 +164,7 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox || self == .o
     /// Thú luôn đi trên mép dock, sau hàng biểu tượng. Biểu tượng phồng hay nhảy không nhấc thú theo.
     func ground(_ s: DockState) -> Double { DockController.margin + s.height + Pets.lift(st.theme) * s.k }
     /// Miệng thú, tính từ mặt đất.
-    func mouth(_ a: PetActor) -> CGPoint { if a.kind.isDrawn { let z = scale(a); return CGPoint(x: a.x + a.turn * 19 * z, y: a.y + 23 * z) }; let b = Breed.all[a.kind]!, z = scale(a), u = Critter.unit; return CGPoint(x: a.x + a.turn * (16 - b.mouth.x + 1) * u * z, y: a.y + (b.ground - b.mouth.y + (a.act == .play && a.pose.foldH > 0.5 ? 1 : 0)) * u * z) }
+    func mouth(_ a: PetActor) -> CGPoint { if a.kind.isDrawn { let z = scale(a); return CGPoint(x: a.x + (a.isSideways ? a.turn * 19 * z : 0), y: a.y + (a.isSideways && a.kind == .tabby ? 29 : 23) * z) }; let b = Breed.all[a.kind]!, z = scale(a), u = Critter.unit; return CGPoint(x: a.x + a.turn * (16 - b.mouth.x + 1) * u * z, y: a.y + (b.ground - b.mouth.y + (a.act == .play && a.pose.foldH > 0.5 ? 1 : 0)) * u * z) }
     /// Chỗ trống xa các con khác nhất trong vài chỗ thử.
     func spot(_ a: PetActor) -> Double {
         let others = actors.filter { $0 !== a }.map { $0.act == .walk || $0.act == .run ? $0.goal : $0.x }
@@ -204,11 +206,14 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox || self == .o
         case .held, .fall: pose = .held
         case .walk, .run:
             let r = a.act == .run, gap = a.goal - a.x; pose = r ? .run : .walk
-            if abs(gap) < 4 { if let id = a.visit { arrive(a, id) } else { set(a, .idle, 0.4) }; pose = .stand } else { a.face(gap > 0 ? 1 : -1, 0); want = (gap > 0 ? 1 : -1) * (r ? 2.5 : 1) * min(1, abs(gap) / (r ? 60 : 22) + 0.3) }
+            if abs(gap) < 4 { if let id = a.visit { arrive(a, id) } else { set(a, .idle, 1.4) }; pose = .stand } else { a.face(gap > 0 ? 1 : -1, 0); want = (gap > 0 ? 1 : -1) * (r ? 2.5 : 1) * min(1, abs(gap) / (r ? 60 : 22) + 0.3) }
         case .play: if let g = game { (pose, want) = act(a, g); look += g.kind == .wand || g.kind == .butterfly || g.kind == .bubbles ? 0.2 : 0 }
         }
         // Nhìn theo chuột khi chuột ở gần. Quay người thì từ từ, mỗi lần cách nhau hơn một giây.
-        a.isWatching = abs(mouse.x - a.x) > 30 * z && abs(mouse.x - a.x) < 190 && mouse.y > 0 && mouse.y < 260
+        let isNear = abs(mouse.x - a.x) > 30 * z && abs(mouse.x - a.x) < 190 && mouse.y > 0 && mouse.y < 260
+        a.leanTo = isNear && !Motion.reduced && (a.act == .idle || a.act == .sit) ? (mouse.x > a.x ? 0.07 : -0.07) : 0
+        a.lean += (a.leanTo - a.lean) * (1 - exp(-dt * 7)); if abs(a.leanTo - a.lean) < 0.002 { a.lean = a.leanTo }
+        if a.kind.isDrawn, a.act == .walk || a.act == .run, a.visit == nil, abs(mouse.x - a.x) < 24 * z, mouse.y > a.ground, mouse.y < a.ground + 50 * z { set(a, .idle, 2.5) }
         if abs(mouse.x - a.x) < 170, mouse.y > 0, mouse.y < 260, [.idle, .sit, .lie].contains(a.act) {
             if abs(mouse.x - a.x) > 46 { a.face(mouse.x > a.x ? 1 : -1, 1.2) }
             if (mouse.x > a.x) == (a.turn > 0) { look -= (atan2(mouse.y - a.ground - 30 * z, abs(mouse.x - a.x) + 30) * 0.45).clamped(-0.3, 0.38) }
@@ -244,8 +249,11 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox || self == .o
         a.sink += (a.sinkTo - a.sink) * (1 - exp(-dt * 11)); if abs(a.sinkTo - a.sink) < 0.01 { a.sink = a.sinkTo }
         // Chớp mắt
         a.blink -= dt; if a.blink < -0.13 { a.blink = Double.random(in: 1.8...5.5) }
-        if a.act == .play, a.y > 4 { pose = .run }
+        if a.act == .play, a.y > 4, pose != .happy { pose = .run }
         a.stance = pose
+        a.still = pose == .walk || pose == .run || abs(a.v) > 8 * z ? 0 : a.still + dt
+        a.pinch = a.pinch < 0.02 ? 0 : a.pinch * exp(-dt * 13)
+        if a.isSideways != a.wasSideways { a.wasSideways.toggle(); if a.kind.isDrawn, a.act != .held, !Motion.reduced { a.pinch = 1 } }
         if a.kind.isDrawn { let now = PetLayer.pose(a).name; if now != a.drawnPose { if !a.drawnPose.isEmpty, a.y == 0, !Motion.reduced { a.sqv = min(a.sqv, -1.3) }; a.drawnPose = now } }
         let target = Pose.make(pose, a.kind); a.pose.v += (target.v - a.pose.v) * (1 - exp(-dt * (pose == .held ? 14 : 9)))
         a.look += (look - a.look) * (1 - exp(-dt * 8))

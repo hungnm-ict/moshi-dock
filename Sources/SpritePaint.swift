@@ -1,30 +1,29 @@
 import SwiftUI
 
 extension PetLayer {
-    private static let native: [String: Double] = ["left": -1, "run": -1, "sleep": -1, "lie": -1, "hot": -1, "walk": 1]
+    private static let native: [String: Double] = ["run": -1, "sleep": -1, "lie": -1, "hot": -1, "walk": 1]
+
+    static func sideways(_ kind: PetKind, isFast: Bool) -> String {
+        switch kind {
+        case .tabby: "walk"
+        case .calico, .octo: "run"
+        default: isFast ? "run" : "walk"
+        }
+    }
 
     static func pose(_ a: PetActor) -> (name: String, flip: Double) {
         let name: String
-        switch a.act {
+        if a.isSideways { name = sideways(a.kind, isFast: a.act == .run || a.act == .play && a.stance == .run) } else { switch a.act {
         case .show: name = a.show == "fishing" ? "sit" : a.show
         case .sleep: name = "sleep"
         case .lie: name = "lie"
         case .held, .fall: name = "held"
         case .eat: name = a.dish == nil ? "fish" : "front"
         case .happy: name = a.manner == 1 ? "love" : "joy"
-        case .walk: name = "walk"
-        case .run: name = "run"
-        case .sit: name = a.isWatching ? "left" : "sit"
-        case .idle: name = a.isWatching ? "left" : "front"
-        case .play:
-            switch a.stance {
-            case .walk: name = "walk"
-            case .run: name = "run"
-            case .happy: name = "joy"
-            case .sit: name = "sit"
-            default: name = "left"
-            }
-        }
+        case .sit: name = "sit"
+        case .idle, .walk, .run: name = "front"
+        case .play: name = a.stance == .happy ? "joy" : a.stance == .sit ? "sit" : "front"
+        } }
         return (name, native[name] ?? 0)
     }
 
@@ -39,8 +38,10 @@ extension PetLayer {
         let flip = side == 0 ? 1 : side * (abs(a.face) < 0.14 ? (a.face < 0 ? -0.14 : 0.14) : a.face)
         g.scoped { l in
             if a.sq != 0 { l.scaleBy(x: 1 - a.sq * 0.55, y: 1 + a.sq) }
+            if a.pinch > 0 { l.scaleBy(x: 1 - 0.6 * a.pinch, y: 1) }
+            if a.lean != 0 { l.rotate(by: .radians(a.lean)) }
             if a.roll > 0 { let t = a.roll * a.roll * (3 - 2 * a.roll); l.translateBy(x: 0, y: -26); l.rotate(by: .radians(2 * .pi * t * a.turn)); l.translateBy(x: 0, y: 26) }
-            move(&l, a, name)
+            move(&l, a, a.isSideways ? (a.stance == .run ? "run" : a.stance == .walk ? "walk" : "front") : name)
             l.scaleBy(x: flip, y: 1)
             l.draw(cel.image, in: CGRect(x: cel.box.minX * u, y: cel.box.minY * u, width: cel.box.width * u, height: cel.box.height * u))
         }
