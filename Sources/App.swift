@@ -90,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in self?.docks.forEach { $0.tune() } }
         var healed = Date.distantPast
         Pulse.at("tìm Dock macOS"); _ = Motion.watch; watchTab(); SystemDock.findBar()
-        every(0.7) { [weak self] in guard let self else { return }; self.docks.forEach { $0.settle(); $0.checkCover(); $0.checkPointer() }; if ProcessInfo.processInfo.environment["DOCK_SELFTEST"] == nil { Room.shared.tick(self.docks) } }
+        every(0.7) { [weak self] in guard let self else { return }; self.docks.forEach { $0.settle(); $0.checkCover(); $0.checkPointer() }; self.leadPets(); if ProcessInfo.processInfo.environment["DOCK_SELFTEST"] == nil { Room.shared.tick(self.docks) } }
         every(3) {
             // Dock macOS bị trả lại ngoài ý muốn thì ẩn lại.
             if store.config.replaceDock, !SystemDock.isHidden, Date().timeIntervalSince(healed) > 30 { healed = Date(); SystemDock.hide() }
@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         every(3) { if self.uses(.system) { SystemStats.shared.tick() } }
         PetMind.shared.start(); every(2) { PetMind.shared.tick() }
-        every(2) { if self.uses(.music), !self.fakeMouse || ProcessInfo.processInfo.environment["DOCK_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["DOCK_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
+        every(1) { if self.uses(.music), Music.shared.isDue,!self.fakeMouse || ProcessInfo.processInfo.environment["DOCK_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["DOCK_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
         every(1.5) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
         every(30) { [weak self] in Skies.shared.tick(); self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
         Pulse.at("tiện ích, thùng rác, nhạc"); refreshWidgets(); Trash.shared.tick(); _ = Music.shared; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }
@@ -215,6 +215,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         docks.forEach { $0.close() }
         docks = want.map(DockController.init)
         docks.first?.state.primary = true
+    }
+    func leadPets(_ near: DockController? = nil) {
+        let pets = Pets.shared
+        guard docks.count > 1, !pets.hidden, pets.game?.user != true, !pets.actors.contains(where: { $0.act == .held || $0.act == .fall }), let old = docks.first(where: { $0.state.primary }) else { return }
+        guard let next = near ?? (old.showsPets ? nil : docks.first { $0.showsPets }), next !== old else { return }
+        pets.move(to: next.state); old.lead(false); next.lead(true)
     }
 
     private let isTrial = ProcessInfo.processInfo.environment["DOCK_HOME"] != nil

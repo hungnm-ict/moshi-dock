@@ -4,8 +4,8 @@ import SwiftUI
 struct PetSprite: Seen {
     var pet: PetActor; var state: DockState
     var seen: some View {
-        let n = pet.beat.count, z = Pets.shared.scale(pet, state.k), x = pet.x - 100 * z, y = DockController.windowH - pet.ground - pet.y - 104 * z
-        Canvas { g, _ in _ = n; PetLayer.draws &+= 1; g.scoped { l in l.translateBy(x: -x, y: -y); PetLayer.draw(l, pet, z) } }.frame(width: 200 * z, height: 118 * z)
+        let n = pet.beat.count, z = Pets.shared.scale(pet, state.k), p = Pets.shared.place(pet, state), x = p.x - 100 * z, y = DockController.windowH - p.y - pet.y - 104 * z
+        Canvas { g, _ in _ = n; PetLayer.draws &+= 1; g.scoped { l in l.translateBy(x: -x, y: -y); PetLayer.draw(l, pet, z, at: p) } }.frame(width: 200 * z, height: 118 * z)
     }
 }
 

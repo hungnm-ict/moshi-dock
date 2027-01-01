@@ -53,10 +53,10 @@ final class BellPanel: NSPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + Bell.length) { [weak self] in if let self { done(self) } }
     }
     private static func addBadge(_ s: String, to l: CALayer, size: Double, scale: Double) {
-        let f = NSFont.systemFont(ofSize: size * 0.24, weight: .bold), t = NSAttributedString(string: s, attributes: [.font: f, .foregroundColor: NSColor.white]), z = t.size()
-        let h = max(z.height + 2, size * 0.39), w = max(h, z.width + size * 0.22)
-        let b = CALayer(); b.frame = CGRect(x: size + 3 - w, y: size + 2 - h, width: w, height: h); b.cornerRadius = h / 2; b.backgroundColor = NSColor(srgbRed: 0.898, green: 0.216, blue: 0.169, alpha: 1).cgColor
-        let x = CATextLayer(); x.string = t; x.contentsScale = scale; x.alignmentMode = .center; x.frame = CGRect(x: 0, y: (h - z.height) / 2, width: w, height: z.height); b.addSublayer(x); l.addSublayer(b)
+        let u = max(size / 46, min(1, size / 32)), edge = 3.0
+        guard let image = Snap(Badge(text: s, size: u).padding(edge), scale).cgImage else { return }
+        let w = Double(image.width) / scale, h = Double(image.height) / scale, b = CALayer()
+        b.contents = image; b.contentsScale = scale; b.frame = CGRect(x: size + 2 * u + edge - w, y: size + u + edge - h, width: w, height: h); l.addSublayer(b)
     }
 }
 private final class BellView: NSView {

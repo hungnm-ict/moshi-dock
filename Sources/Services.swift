@@ -186,7 +186,6 @@ enum Script {
     @ObservationIgnored private var tab = ""
     @ObservationIgnored private var seen: Set<String> = []
     @ObservationIgnored private var ears = ("", 0)
-    @ObservationIgnored private var turn = 0
     @ObservationIgnored private var reading = false
 
     var now: Double { min(duration > 0 ? duration : .infinity, position + (playing ? Date().timeIntervalSince(stamp) : 0)) }
@@ -244,9 +243,11 @@ enum Script {
 
     /// Chỉ Spotify và Nhạc có lời khớp theo giây.
     var hasLyrics: Bool { source == .spotify || source == .apple }
-    /// Gọi 2 giây một lần. Phải nghe thấy tiếng hai lần liền mới tính, để tiếng thông báo không bị nhầm là đang phát.
+    var isDue: Bool { !playing || CACurrentMediaTime() - heardAt > 1.5 }
+    @ObservationIgnored private var heardAt = 0.0
+    /// Phải nghe thấy tiếng hai lần liền mới tính, để tiếng thông báo không bị nhầm là đang phát.
     func listen() {
-        guard !asking else { return }; asking = true
+        guard !asking else { return }; asking = true; heardAt = CACurrentMediaTime()
         // Hỏi CoreAudio mất vài chục mili giây, làm ở luồng riêng để hoạt cảnh không khựng.
         Self.ear.async {
             let a = Player.audible(), run = a.isEmpty ? [] : Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)), on = Set(a.compactMap { Player.owner($0, running: run) })
@@ -256,14 +257,13 @@ enum Script {
     private static let ear = DispatchQueue(label: "moshidock.ear", qos: .utility)
     @ObservationIgnored private var asking = false
     private func heard(_ on: Set<String>) {
-        turn += 1
         if playing, let s = source, s.kind == .script { ears = ("", 0); return }
         let cur = source?.kind == .script ? nil : source?.id
         guard let id = cur.flatMap({ on.contains($0) ? $0 : nil }) ?? on.sorted().first(where: { Player.kind($0).map { $0 != .script } ?? false }) else {
             ears = ("", 0); if playing, let s = source { playing = false; read(s.id, on: false) }; return
         }
         ears = (id, ears.0 == id ? ears.1 + 1 : 1)
-        guard ears.1 >= 2, ears.1 == 2 || turn % 2 == 0 || !playing else { return }
+        guard ears.1 >= 2 else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.listen() }; return }
         read(id, on: true)
     }
     private func read(_ id: String, on: Bool) {

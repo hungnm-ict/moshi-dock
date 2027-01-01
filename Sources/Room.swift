@@ -39,7 +39,7 @@ final class Room {
         let tall = pets.hidden || pets.actors.isEmpty ? 0 : pets.actors.map { 48 * pets.scale($0) + Pets.lift(s.theme) * pets.size }.max()!
         // Toạ độ cửa sổ tính từ trên xuống. Đáy là chân dock: mép màn hình, hoặc mép trên Dock macOS nếu Dock đó còn hiện.
         let areas = docks.map { d -> (screen: CGRect, floor: Double, limit: Double) in let f = d.screen.frame
-            return (CGRect(x: f.minX, y: flip - f.maxY, width: f.width, height: f.height), flip - d.panel.frame.minY, flip - d.dockRect.maxY - Self.gap(s.config.room, s.theme, d.state.k, pets: d.state.primary ? tall : 0, rise: s.config.rise)) }
+            return (CGRect(x: f.minX, y: flip - f.maxY, width: f.width, height: f.height), flip - d.panel.frame.minY, flip - d.dockRect.maxY - Self.gap(s.config.room, s.theme, d.state.k, pets: tall, rise: s.config.rise)) }
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         var now: [CGWindowID: CGRect] = [:], jobs: [(id: CGWindowID, pid: pid_t, from: CGRect, bottom: Double)] = []
         for w in list {

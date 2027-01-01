@@ -196,6 +196,27 @@ extension Mural {
         i.at(L * 0.61, 1, 1.05) { cheo(i, 0xE8507A, 0x3FB06A) }; i.at(L * 0.637, 1, -1.05, 1.05) { cheo(i, 0x7A4EB8, 0xF2C04A) }
         for (u, z) in [(0.826, 0.94), (0.958, 0.74)] { i.at(L * u, 0, z) { seaHut(i) } }
         i.at(L * 0.866, 0.5, 0.9) { i.f("M-15 -4 C-8 0 8 0 15 -5 L11 1 L-11 1 Z", 0x5A3426); i.s("M-15 -4 C-8 0 8 0 15 -5", 0xD9A05A, 0.6); i.at(2, -1.6, 0.8) { Art.person(i, 0x3A5A8A, 0x26222B, hat: true) }; i.l(8, -17, -1, 1, 0x5A3426, 0.6) }
+        if Tone.dark > 0.3 { Tone.light { thaibinhLamps(i, L, Tone.dark) } }
+    }
+    private static func lantern(_ i: Ink, _ x: Double, _ y: Double, _ r: Double, _ a: Double, _ c: UInt32 = 0xFF7A3C) { i.f(oval(x, y, r, r * 1.15), c, a); i.f(oval(x, y, r * 0.5, r * 0.7), 0xFFF0B8, a) }
+    private static func thaibinhLamps(_ i: Ink, _ L: Double, _ a: Double) {
+        i.at(L * 0.155, 0.5, 1.02) {
+            for (y, high, half, n) in [(-7.0, 10.4, 19.0, 5), (-29.4, 3.8, 15, 5), (-45, 2.6, 11.4, 4)] {
+                let c = half * 2 / Double(n)
+                for j in 0..<n { let x = -half + Double(j) * c, isBell = n == 5 && half == 19 && j == 2; i.v(i.r(x + 1.2, y - high, c - 2.4, high), [0xFFDC8C, 0xF2923A], [isBell ? 0.3 * a : 0.9 * a, isBell ? 0.3 * a : 0.9 * a]); if !isBell { for q in 1..<3 { let r = x + 1.2 + (c - 2.4) * Double(q) / 3; i.l(r, y - high, r, y, 0x5A3018, 0.35, 0.8 * a) } } }
+            }
+            for (x, y) in [(28.0, -18.6), (23, -35.4), (18.6, -50)] { for d in [-1.0, 1] { i.l(x * d, y - 2.6, x * d, y, 0x3A2014, 0.3, a); lantern(i, x * d, y + 0.8, 1.5, a) } }
+        }
+        i.at(L * 0.45, 0.6, 1.02) { for d in [-1.0, 1] { lantern(i, 19.6 * d, -24, 1.7, a) } }
+        i.at(L * 0.53, 0.4) {
+            i.v(i.r(-19, -19.4, 38, 19.4), [0xFFD27A, 0xF0803A], [0.5 * a, 0.16 * a])
+            for (x, t) in [(-26.6, "RỐI"), (26.6, "NƯỚC")] { i.f(i.r(x - 5, -18, 10, 14), 0xFFE2A0, 0.95 * a); i.text(t, x, -11, x < 0 ? 4 : 3, 0xA8241C, .heavy) }
+            for x in [-38.0, -14, -5, 5, 14, 38] { lantern(i, x, abs(x) > 30 ? -23 : -17.6, 1.9, a) }
+            for x in [-9.0, 0, 9] { lantern(i, x, -33.4, 1.3, a, 0xFFB84A) }
+        }
+        for u in [0.592, 0.655] { i.at(L * u, 1) { i.l(0, 0, 0, -24, 0x3A2A24, 0.9, a); i.l(0, -23.6, 3.4, -23.6, 0x3A2A24, 0.7, a); lantern(i, 3.4, -20.6, 2.2, a) } }
+        for (u, z) in [(0.826, 0.94), (0.958, 0.74)] { i.at(L * u, 0, z) { i.v(i.r(-2.4, -27.6, 4.8, 6.8), [0xFFE09A, 0xF49A44], [a, a]); lantern(i, 9, -25.6, 1.6, a, 0xFFB84A) } }
+        i.at(L * 0.866, 0.5, 0.9) { i.l(13.4, -4, 13.4, -10, 0x3A2A24, 0.5, a); lantern(i, 13.4, -8.6, 1.5, a, 0xFFC45A) }
     }
     static func thaibinhGround(_ i: Ink, _ L: Double, _ H: Double) {
         let sea = L * 0.79, a = L * 0.495, b = L * 0.566
@@ -213,6 +234,13 @@ extension Mural {
         i.s(beach, 0xF6E2B4, 9); i.v(beach, [0xFFD9B8, 0xF4A79A, 0x9C86B8, 0x5E6EA8])
         i.clip(beach) { if Tone.air == nil { i.glow(L * 0.893, 2, 58, 0xFFF3C8, 0.95) }; for j in 0..<70 { let y = 2 + H * pow(hash(j, 3), 1.2), x = sea - 20 + (L - sea + 30) * hash(j, 4); i.l(x, y, x + 8 + 26 * hash(j, 5), y, 0xFFFFFF, 0.5, 0.42) } }
         i.s("M\(sea + 10) -1 C\(sea + 18) \(H * 0.4) \(sea - 26) \(H * 0.5) \(sea - 26) \(H + 4)", 0xFFFFFF, 1.6, 0.8)
+        guard Tone.dark > 0.3 else { return }
+        Tone.light {
+            let n = Tone.dark
+            i.clip(pond) { i.glow(L * 0.53, 0, 44, 0xFFA850, 0.5 * n); for (j, x) in [-14.0, -5, 5, 14].enumerated() { for q in 0..<5 { i.l(L * 0.53 + x - 2.4 + hash(q, j), 4 + Double(q) * 5, L * 0.53 + x + 2.4 - hash(j, q), 4 + Double(q) * 5, 0xFFC870, 0.9, (0.6 - 0.1 * Double(q)) * n) } } }
+            i.clip(beach) { for (u, z) in [(0.826, 1.0), (0.876, 0.8), (0.958, 0.8)] { for q in 0..<5 { i.l(L * u - 3 * z + 2 * hash(q, 7), 3 + Double(q) * 4, L * u + 3 * z - hash(q, 9), 3 + Double(q) * 4, 0xFFC870, 0.8, (0.55 - 0.1 * Double(q)) * n) } } }
+            for j in 0..<30 { let x = 20 + (sea - 60) * hash(j, 301), y = 4 + (H - 10) * hash(j, 303); if x < a - 34 || x > b + 34 { i.f(oval(x, y, 0.75, 0.75), 0xF4F58A, 0.9 * n) } }
+        }
     }
 }
 

@@ -163,6 +163,18 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox || self == .o
     static func lift(_ t: Theme) -> Double { [.tau: 7, .beca: 28, .giangsinh: 2][t.id] ?? 0 }
     /// Thú luôn đi trên mép dock, sau hàng biểu tượng. Biểu tượng phồng hay nhảy không nhấc thú theo.
     func ground(_ s: DockState) -> Double { DockController.margin + s.height + Pets.lift(st.theme) * s.k }
+    func span(_ s: DockState) -> (Double, Double) {
+        let w = s.restW > 0 ? s.restW : s.total, x0 = s.restW > 0 ? s.rest0 : s.x0, from = x0 + 34 * s.k
+        return (from, max(from + 10, x0 + w - 34 * s.k))
+    }
+    func place(_ a: PetActor, _ s: DockState) -> CGPoint { s.primary ? CGPoint(x: a.x, y: a.ground) : CGPoint(x: across(a.x, span(s)), y: ground(s)) }
+    private func across(_ x: Double, _ to: (Double, Double)) -> Double { to.0 + (x - lo) / (hi - lo) * (to.1 - to.0) }
+    func move(to s: DockState) {
+        if game != nil { endGame(cheer: false) }
+        let next = span(s)
+        for a in actors where a.placed { a.x = across(a.x, next); a.goal = across(a.goal, next); a.home = across(a.home, next); a.ground = ground(s) }
+        (lo, hi) = next; size = s.k
+    }
     /// Miệng thú, tính từ mặt đất.
     func mouth(_ a: PetActor) -> CGPoint { if a.kind.isDrawn { let z = scale(a); return CGPoint(x: a.x + (a.isSideways ? a.turn * 19 * z : 0), y: a.y + (a.isSideways && a.kind == .tabby ? 29 : 23) * z) }; let b = Breed.all[a.kind]!, z = scale(a), u = Critter.unit; return CGPoint(x: a.x + a.turn * (16 - b.mouth.x + 1) * u * z, y: a.y + (b.ground - b.mouth.y + (a.act == .play && a.pose.foldH > 0.5 ? 1 : 0)) * u * z) }
     /// Chỗ trống xa các con khác nhất trong vài chỗ thử.
@@ -175,7 +187,7 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox || self == .o
 
     func step(_ dt: Double, _ s: DockState, mouse: CGPoint, inside: Bool) {
         // Giới hạn đi lại theo dock lúc nghỉ, nên dock giãn ra khi rê chuột không kéo thú theo.
-        size = s.k; let w = s.restW > 0 ? s.restW : s.total, x0 = s.restW > 0 ? s.rest0 : s.x0; lo = x0 + 34 * s.k; hi = max(lo + 10, x0 + w - 34 * s.k)
+        size = s.k; (lo, hi) = span(s)
         acc += dt; if acc > 30 { let n = acc; acc = 0; for a in actors { edit(a.id) { $0.pass(n, asleep: a.act == .sleep); $0.seen = Date() } }; refresh() }
         // Khung hình trễ thì chia nhỏ bước, để cú nhảy không vọt xa.
         let total = min(dt, 0.1), n = max(1, Int((total / 0.02).rounded(.up)))
@@ -232,7 +244,7 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox || self == .o
                 if a.kind == .rabbit { // thỏ đi bằng từng cú nhảy ngắn
                     let u = a.phase - a.phase.rounded(.down), f = fast ? 2.7 : 1.7; a.phase += dt * f
                     if u > 0.42 { a.x += (a.v < 0 ? -1 : 1) * min(step * 1.72, (fast ? 1.45 : 1) * b.step * 2.2 * f / 0.58 * z) * dt }
-                } else { a.phase += step / z * dt / (fast ? b.step * 1.45 / 0.48 : b.step / 0.62); a.x += a.v * dt }
+                } else { a.phase += step / z * dt / (a.kind.isDrawn ? (fast ? (a.kind == .tabby ? 24 : 32) : 17.3) : fast ? b.step * 1.45 / 0.48 : b.step / 0.62); a.x += a.v * dt }
             } else if air { a.x += a.v * dt }
             // Ra ngoài dock (thả rơi, dock ngắn lại) thì trượt vào chứ không nhảy phắt một cái.
             let c = a.x.clamped(lo, hi); if c != a.x { a.x += (c - a.x) * (1 - exp(-dt * 9)); if abs(c - a.x) < 0.3 { a.x = c }; if (c - a.x) * a.v < 0 { a.v = 0 } }
@@ -294,10 +306,10 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox || self == .o
 enum PetLayer {
     static var draws = 0        // để bài tự kiểm tra đếm số lần vẽ thật
     /// Vẽ một con thú vào khung của cả dock, gốc toạ độ ở góc trên trái cửa sổ dock.
-    static func draw(_ c: GraphicsContext, _ a: PetActor, _ z: Double) {
-        var g = c; let foot = DockController.windowH - a.ground - a.y
-        g.clip(to: box(a.x - 100 * z, foot - 104 * z, 200 * z, a.sink > 0.001 ? 104 * z : 118 * z))        // thụt xuống sau mép dock
-        g.translateBy(x: a.x, y: foot + 58 * z * a.sink); g.scaleBy(x: z, y: z); paint(g, a, z)
+    static func draw(_ c: GraphicsContext, _ a: PetActor, _ z: Double, at p: CGPoint) {
+        var g = c; let foot = DockController.windowH - p.y - a.y
+        g.clip(to: box(p.x - 100 * z,foot - 104 * z, 200 * z, a.sink > 0.001 ? 104 * z : 118 * z))        // thụt xuống sau mép dock
+        g.translateBy(x: p.x, y: foot + 58 * z * a.sink); g.scaleBy(x: z, y: z); paint(g, a, z)
     }
     static func paint(_ g: GraphicsContext, _ a: PetActor, _ z: Double) {
         if a.kind.isDrawn { sprite(g, a, z); return }

@@ -24,7 +24,8 @@ extension PetLayer {
     static func sprite(_ g: GraphicsContext, _ a: PetActor, _ z: Double) {
         let pets = Pets.shared, home = pets.home, d = pets.data(a.id), (name, side) = pose(a)
         let wear = d.map { pets.wear($0) } ?? []
-        guard let cel = Sprites.cel(a.kind, name, home.style, wear, isBlinking: a.blink < 0, height: 56 * z * 2) else { return }
+        let turned = a.phase - a.phase.rounded(.down)
+        guard let cel = Sprites.cel(a.kind, name, home.style, wear, isBlinking: a.blink < 0, height: 56 * z * 2, step: Int(turned * Double(Sprites.steps))) else { return }
         let u = Sprites.unit, cut = cel.cut, half = cut.w * u * 0.36
         if a.y < 2, a.act != .held, a.roll == 0, a.sink == 0 {
             g.fill(oval(0, 0.4, half, 2.5), with: .color(.black.opacity(0.2)))
@@ -54,8 +55,9 @@ extension PetLayer {
     private static func move(_ l: inout GraphicsContext, _ a: PetActor, _ name: String) {
         let t = a.t
         switch name {
-        case "walk": let s = sin(a.phase * 2 * .pi); l.translateBy(x: 0, y: -1.8 * abs(s)); l.rotate(by: .radians(0.05 * s))
-        case "run": let s = sin(a.phase * 2 * .pi); l.translateBy(x: 0, y: -3.6 * abs(s)); l.rotate(by: .radians(0.06 * s * a.turn))
+        case "walk": let s = sin(a.phase * 2 * .pi); l.translateBy(x: 0, y: -1.2 * abs(s)); l.rotate(by: .radians(0.016 * s))
+        case "run" where Sprites.isStepped(a.kind, "run"): let u = a.phase * 2 * .pi; l.translateBy(x: 0, y: -2.6 * (1 + cos(u))); l.rotate(by: .radians(0.05 * sin(u) * a.turn))
+        case "run": let s = sin(a.phase * 2 * .pi); l.translateBy(x: 0, y: -2 * abs(s)); l.rotate(by: .radians(0.02 * s))
         case "held": l.translateBy(x: 0, y: -50); l.rotate(by: .radians(0.1 * sin(t * 4))); l.translateBy(x: 0, y: 50)
         case "sleep", "lie": let b = 0.018 * sin(t * 1.5); l.scaleBy(x: 1 - b * 0.4, y: 1 + b)
         case "music": let b = sin(t * 6.3); l.rotate(by: .radians(0.035 * b)); l.scaleBy(x: 1 + 0.012 * abs(b), y: 1 - 0.022 * abs(b))
@@ -126,7 +128,7 @@ struct PetPortrait: Seen {
     private func sprite(_ g: GraphicsContext, _ s: CGSize, _ t: Double) {
         let isTall = wear.contains { Closet.slot($0) != .face }, room = (isTall ? 0.78 : 0.94) * s.height * (1 - 0.16 * young)
         let blinks = live && t.truncatingRemainder(dividingBy: 3.7) < 0.13
-        guard let cel = Sprites.cel(kind, name, style ?? Pets.shared.home.style, wear, isBlinking: blinks, height: room * 2) else { return }
+        guard let cel = Sprites.cel(kind, name, style ?? Pets.shared.home.style, wear, isBlinking: blinks, height: room * 2, step: live ? Int(t * 10) : 0) else { return }
         let b = live ? (name == "joy" || name == "fish" ? 0.02 * sin(t * 9) : 0.012 * sin(t * 2.1)) : 0
         let fit = min(room / 270, s.width * 0.97 / cel.cut.w), middle = (cel.cut.ax - cel.cut.w / 2) * 0.6
         g.scoped { l in

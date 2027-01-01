@@ -102,7 +102,7 @@ final class DockController: NSObject {
     }
     @objc private func seen() { tune(); if visible { wake() } }
     func tune() { let r = visible && state.reveal > 0.02 && cfg.motion && !Motion.reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled; if r != state.run { state.run = r } }
-    private var visible: Bool { panel.occlusionState.contains(.visible) }
+    var visible: Bool { panel.occlusionState.contains(.visible) }
     func close() { NotificationCenter.default.removeObserver(self); link?.invalidate(); link = nil; hush(); float?.orderOut(nil); float?.close(); float = nil; panel.orderOut(nil); panel.close() }
 
     func place() { panel.setFrame(home, display: true) }
@@ -238,6 +238,7 @@ final class DockController: NSObject {
         if !edge { edgeAt = nil; edgeSpent = false }
         if edge, full == .no { edgeReveal = true } else if edge, full == .space { nudge() }
         else if edgeReveal && !(onScreen && p.x > state.x0 - 40 && p.x < state.x0 + state.total + 40 && p.y < top + 36) { edgeReveal = false }
+        if !state.primary, onScreen, shown, p.x > state.x0 - 30, p.x < state.x0 + state.total + 30, p.y < Self.margin + state.height + 90 * state.k { AppDelegate.shared.leadPets(self) }
         let pet = onScreen && shown && state.primary && !now ? Pets.shared.hit(p, state.k) : nil
         if pet?.id != state.petHover { state.petHover = pet?.id }
         let h = now ? slot(at: p.x)?.id : nil
@@ -353,7 +354,7 @@ final class DockController: NSObject {
         let still = Motion.reduced
         if !visible && !busy && t >= petUntil { l.isPaused = true; return }      // đang ở sau app toàn màn hình
         let pets = state.primary && state.reveal > 0.02 && !Pets.shared.actors.isEmpty && !Pets.shared.hidden, isCalm = pets && Pets.shared.isCalm, isAsleep = isCalm && Pets.shared.isAsleep
-        if pets { Pets.shared.step(still && !Pets.shared.busy ? 0.0001 : dt, state, mouse: mouse, inside: inside); floatPet(); if !still || busy, t - drawn > (isAsleep ? 0.14 : isCalm ? 0.07 : 0.8 / Double(pace)) { drawn = t; let place = Pets.shared.actors.reduce(0) { $0 + $1.x + $1.ground * 7 + $1.y }; if !isCalm || place != petPlace { petPlace = place; state.frame &+= 1 }; Pets.shared.tick(t) } } else if float != nil { floatPet() }
+        if pets { Pets.shared.step(still && !Pets.shared.busy ? 0.0001 : dt, state, mouse: mouse, inside: inside); floatPet(); if !still || busy, t - drawn > (isAsleep ? 0.14 : isCalm ? 0.07 : 0.8 / Double(pace)) { drawn = t; let place = Pets.shared.actors.reduce(0) { $0 + $1.x + $1.ground * 7 + $1.y }; if !isCalm || place != petPlace { petPlace = place; state.frame &+= 1; for other in AppDelegate.shared.docks where other !== self && other.showsPets { other.state.frame &+= 1 } }; Pets.shared.tick(t) } } else if float != nil { floatPet() }
         if busy || inside { l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) }
         else if pets && !still || t < petUntil {
             l.preferredFrameRateRange = isAsleep ? CAFrameRateRange(minimum: 5, maximum: 8, preferred: 6) : isCalm ? CAFrameRateRange(minimum: 10, maximum: 15, preferred: 12) : CAFrameRateRange(minimum: pace, maximum: pace, preferred: pace)
@@ -514,6 +515,8 @@ final class DockController: NSObject {
         if holding == nil { if Pets.shared.game?.lead == a.id { Pets.shared.endGame(cheer: false) }; holding = a; a.cared = true; a.roll = 0; a.sink = 0; a.sinkTo = 0; Pets.shared.set(a, .held, 999); state.petHover = nil }
         let g = Pets.shared.ground(state); if abs(q.x - a.x) > 2 { a.face(q.x > a.x ? 1 : -1, 0.25) }; a.x = q.x; a.ground = g; a.y = max(0, q.y - g - 34 * Pets.shared.scale(a, state.k)); floatPet(); wake()
     }
+    var showsPets: Bool { state.reveal > 0.02 && visible }
+    func lead(_ isLead: Bool) { state.primary = isLead; state.petHover = nil; petUntil = 0; floatPet(); state.frame &+= 1; sync() }
     private func floatPet() {
         let high = state.primary && !Pets.shared.hidden ? Pets.shared.actors.first { PetFloat.isNeeded($0, state.k) } : nil
         if float?.pet !== high { float?.orderOut(nil); float?.close(); float = high.map { PetFloat($0, state, over: panel) }; state.aloft = high?.id }

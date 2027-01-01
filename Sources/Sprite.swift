@@ -33,6 +33,9 @@ final class Cel {
 enum Sprites {
     static let unit = 56.0 / 270
     static let headWidth: [PetKind: Double] = [.tabby: 160, .calico: 164, .corgi: 148, .octo: 190, .cloud: 168, .buffalo: 150]
+    private static let caps: [String: (size: Double, down: Double, brim: Double)] = ["nonla": (0.94, 17, 50), "beanie": (1, 16, 40), "crown": (0.82, 10, 27), "noel": (1, 16, 40), "chef": (1, 16, 40), "nightcap": (1, 16, 40)]
+    static let steps = 8
+    static func isStepped(_ kind: PetKind, _ pose: String) -> Bool { pose == "walk" || pose == "run" && kind != .tabby }
     private static let root = ProcessInfo.processInfo.environment["DOCK_ASSETS"].map { URL(fileURLWithPath: $0) } ?? Bundle.main.resourceURL
     private static let table: [String: [String: Cut]] = {
         guard let url = root?.appendingPathComponent("sprites/sprites.json"), let data = try? Data(contentsOf: url) else { return [:] }
@@ -61,13 +64,14 @@ enum Sprites {
         return out
     }
 
-    static func cel(_ kind: PetKind, _ pose: String, _ style: PetStyle, _ wear: [String] = [], isBlinking: Bool = false, height: Double = 270) -> Cel? {
+    static func cel(_ kind: PetKind, _ pose: String, _ style: PetStyle, _ wear: [String] = [], isBlinking: Bool = false, height: Double = 270, step: Int = 0) -> Cel? {
         guard let (name, cut) = cut(kind, pose) else { return nil }
+        let file = isStepped(kind, name) ? "\(name)-\(((step % steps) + steps) % steps)" : name
         let isPixel = style == .pixel, scale = height <= 84 ? (isPixel ? 1.0 / 3 : 0.3125) : height <= 150 ? (isPixel ? 2.0 / 3 : 0.5625) : 1.0, blinks = isBlinking && cut.lids != nil
         let worn = wear.filter { fits($0, name, cut) }
-        let key = "\(kind.rawValue)-\(name)-\(style.rawValue)-\(worn.joined(separator: "+"))-\(blinks)-\(scale)" as NSString
+        let key = "\(kind.rawValue)-\(file)-\(style.rawValue)-\(worn.joined(separator: "+"))-\(blinks)-\(scale)" as NSString
         if let hit = cels.object(forKey: key) { return hit }
-        guard let full = compose(kind, name, cut, style, worn, blinks) else { return nil }
+        guard let full = compose(kind, name, file, cut, style, worn, blinks) else { return nil }
         var (image, box) = full
         if scale < 1, let small = canvas(Int((Double(image.width) * scale).rounded()), Int((Double(image.height) * scale).rounded())) {
             small.interpolationQuality = isPixel ? .none : .high
@@ -92,8 +96,8 @@ enum Sprites {
         CGContext(data: nil, width: max(1, w), height: max(1, h), bitsPerComponent: 8, bytesPerRow: max(1, w) * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     }
 
-    private static func compose(_ kind: PetKind, _ pose: String, _ cut: Cut, _ style: PetStyle, _ wear: [String], _ isBlinking: Bool) -> (CGImage, CGRect)? {
-        guard let url = root?.appendingPathComponent("sprites/\(kind.rawValue)-\(pose).webp"), let source = CGImageSourceCreateWithURL(url as CFURL, nil), let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+    private static func compose(_ kind: PetKind, _ pose: String, _ file: String, _ cut: Cut, _ style: PetStyle, _ wear: [String], _ isBlinking: Bool) -> (CGImage, CGRect)? {
+        guard let url = root?.appendingPathComponent("sprites/\(kind.rawValue)-\(file).webp"), let source = CGImageSourceCreateWithURL(url as CFURL, nil), let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
         let top = wear.isEmpty ? 14.0 : 130, side = wear.isEmpty ? 14.0 : 70, foot = 14.0
         let w = Int(cut.w + side * 2), h = Int(cut.h + top + foot)
         guard let c = canvas(w, h) else { return nil }
@@ -139,7 +143,13 @@ enum Sprites {
                 c.clip(to: CGRect(x: isRight ? -10 : 60, y: -30, width: 70, height: 150))
             } else {
                 let k = (headWidth[kind] ?? cut.head[2]) / 78
-                c.translateBy(x: cut.head[0], y: cut.head[1]); c.rotate(by: tilt); c.scaleBy(x: k, y: k); c.translateBy(x: -60, y: -22)
+                if let cap = caps[item] {
+                    c.translateBy(x: cut.head[0], y: cut.head[1] + cap.down * k); c.rotate(by: tilt); c.scaleBy(x: k * cap.size, y: k * cap.size); c.translateBy(x: -60, y: -31)
+                    c.saveGState(); c.setBlendMode(.sourceAtop); c.setFillColor(CGColor(srgbRed: 0.27, green: 0.13, blue: 0.08, alpha: 0.2))
+                    c.fillEllipse(in: CGRect(x: 60 - cap.brim, y: 28, width: cap.brim * 2, height: 12)); c.restoreGState()
+                } else {
+                    c.translateBy(x: cut.head[0], y: cut.head[1]); c.rotate(by: tilt); c.scaleBy(x: k, y: k); c.translateBy(x: -60, y: -22)
+                }
             }
             put(art, CGRect(x: -10, y: -30, width: 140, height: 150)); c.restoreGState()
         }

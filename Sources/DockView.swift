@@ -41,7 +41,7 @@ struct DockLive: Seen {
                 Capsule().fill(LinearGradient(colors: [Color(hex: 0xFFB36B), Color(hex: 0xF0701C), Color(hex: 0xFFB36B)], startPoint: .leading, endPoint: .trailing)).frame(width: max(1, state.total - 56 * k), height: 1.6 * k)
                     .shadow(color: Color(hex: 0xF0701C, 0.8), radius: 3 * k).opacity(Music.shared.playing ? 1 : 0).animation(.easeInOut(duration: 0.6), value: Music.shared.playing).offset(x: state.x0 + 28 * k, y: y + (Scene.head + 3.4) * k)
             }
-            if state.primary && !p.hidden { PetsView(state: state) }
+            if !p.hidden { PetsView(state: state) }
         }.allowsHitTesting(false).onDock(state)
     }
 }
@@ -53,10 +53,10 @@ struct PetsView: Seen {
         ZStack(alignment: .topLeading) {
             if let egg = p.home.egg { let e = 30 * k * Store.shared.config.petSize; EggPortrait(egg: egg, size: e).offset(x: p.nest(state) - e / 2, y: DockController.windowH - p.ground(state) - e * 0.97) }
             ForEach(p.actors) { a in
-                let z = p.scale(a, k), x = n >= 0 ? a.x - 100 * z : 0, y = DockController.windowH - a.ground - a.y - 104 * z
-                PetSprite(pet: a, state: state).opacity(state.aloft == a.id ? 0 : 1).offset(x: x, y: y)
+                let z = p.scale(a, k), spot = p.place(a, state), x = n >= 0 ? spot.x - 100 * z : 0, y = DockController.windowH - spot.y - a.y - 104 * z
+                PetSprite(pet: a, state: state).opacity(state.aloft == a.id || !state.primary && a.act == .held ? 0 : 1).offset(x: x, y: y)
             }
-            if let g = p.game { ToyLayer(g: g, ground: p.actor(g.lead)?.ground ?? p.ground(state), k: k) }
+            if let g = p.game, let lead = p.actor(g.lead) { let spot = p.place(lead, state); ToyLayer(g: g, ground: spot.y, k: k).offset(x: spot.x - lead.x) }
         }
     }
 }
@@ -175,8 +175,24 @@ struct SlotView: Seen {
     }
     private func badge(_ t: String) -> some View {
         let size = max(slot.icon / 46, min(1, slot.icon / 32))
-        return Text(t).font(.system(size: 11 * size, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 5 * size)
-            .frame(minWidth: 18 * size, minHeight: 18 * size).background(Color(hex: 0xE5372B), in: Capsule()).fixedSize().offset(x: 3 * size, y: -2 * size)
+        return Badge(text: t, size: size).offset(x: 2 * size, y: -1 * size)
+    }
+}
+
+struct Badge: View {
+    var text: String; var size: Double
+    static func short(_ t: String) -> String {
+        guard let first = t.first(where: \.isNumber), first.isASCII else { return "" }
+        let digits = t.filter(\.isNumber)
+        return digits.count > 2 ? "99+" : t.count > 4 ? digits : t
+    }
+    var body: some View {
+        let label = Self.short(text), high = (label.isEmpty ? 10.5 : 16) * size
+        Text(label).font(.system(size: 10.5 * size, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.white)
+            .padding(.horizontal, label.count > 1 ? 4.5 * size : 0).frame(minWidth: high).frame(height: high).fixedSize()
+            .background(LinearGradient(colors: [Color(hex: 0xFF7468), Color(hex: 0xE8392F)], startPoint: .top, endPoint: .bottom), in: Capsule())
+            .padding(1.1 * size).background(.white, in: Capsule()).compositingGroup()
+            .shadow(color: .black.opacity(0.24), radius: 1.5 * size, y: 0.8 * size)
     }
 }
 

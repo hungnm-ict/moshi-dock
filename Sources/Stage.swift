@@ -53,7 +53,8 @@ struct StageSpec: Equatable {
     func band(_ part: Int) { into.addSublayer(plate(part)) }
     private func plate(_ part: Int) -> CALayer {
         let w = w, h = h, k = k, th = Theme.all[spec.theme]!, shape = DockShape(radius: radius), l = CALayer()
-        l.contents = Tone.with(spec.air) { Snap(Canvas { g, _ in Pen.framed(g, w, h, k) { Pen(g: $0, w: w, h: h, k: k, t: 0, cars: 0, shape: shape, part: part).draw(th) } }.frame(width: w, height: bot), 2).cgImage }
+        let image = Tone.with(spec.air) { Snap(Canvas { g, _ in Pen.framed(g, w, h, k) { Pen(g: $0, w: w, h: h, k: k, t: 0, cars: 0, shape: shape, part: part).draw(th) } }.frame(width: w, height: bot), 2).cgImage }
+        if let air = spec.air, air.dark > 0.3, let image { l.contents = Moonlight.bathe(image, air, moon: w * air.moonAt * 2, top: part == Pen.floor ? 0 : top * 2, scale: k * 2) } else { l.contents = image }
         l.anchorPoint = .zero; l.frame = root.bounds; return l
     }
 

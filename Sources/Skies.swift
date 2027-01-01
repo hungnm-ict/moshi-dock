@@ -8,6 +8,7 @@ struct Air: Equatable {
     var moon = 0
 
     var tag: String { "@\(height)\(isMorning ? "m" : "e")\(kind.rawValue)" }
+    var moonAt: Double { let depth = min(1, max(0, Double(-height) / 50)); return isMorning ? 0.86 - 0.34 * depth : 0.14 + 0.34 * depth }
     var dark: Double { let u = min(1, max(0, (5 - Double(height)) / 13)); return u * u * (3 - 2 * u) }
     var gloom: Double {
         switch kind {
@@ -59,7 +60,7 @@ enum Tone {
         let n = air.dark
         if let day = days[h] { c = parts(day) * (1 - n) + c * n }
         else if let lamp = lamps[h] { c = c * (1 - n) + parts(lamp) * n }
-        else { let night = c * RGB(0.32, 0.37, 0.54) + RGB(0.015, 0.03, 0.08); c = c * (1 - n) + night * n }
+        else { let night = c * RGB(0.5, 0.57, 0.76) + RGB(0.03, 0.055, 0.12); c = c * (1 - n) + night * n }
         if air.gloom > 0 { let grey = (c * RGB(0.3, 0.59, 0.11)).sum(), q = air.gloom * 0.5 * (1 - 0.6 * n); c = c * (1 - q) + RGB(grey * 0.9, grey * 0.94, grey) * q }
         if air.warm > 0 { c = dusk(c, air.warm) }
         return c.clamped(lowerBound: .zero, upperBound: .one)
@@ -96,7 +97,8 @@ enum Tone {
         0xE6DFCD: 0xF4D592, 0xB9B09B: 0xAD8648, 0x2C2A26: 0xFFC65E, 0xF2ECDC: 0xFFE8B4, 0x8F8772: 0x8E6C38, 0xF5F0E2: 0xFFE9B8,
         0xE5503A: 0xFF6A42, 0xE2442F: 0xFF5C38, 0xC22E22: 0xD8412A, 0xC9301F: 0xE04A2C, 0xF0785A: 0xFFD98A, 0xB3251B: 0xC83A26, 0x4A2A1C: 0xFFC65E, 0xE9D9B0: 0xE8C47E, 0xC4AE7E: 0x94703A,
         0xC23A24: 0xDC4E30, 0x8A2216: 0x902A1A, 0xFFE9B0: 0xFFF0B8, 0xF2E2C0: 0xE8C080, 0xBFA67C: 0x94703E, 0xFFCF7A: 0xFFCF7A,
-        0xC98A62: 0xC8874E, 0x8A4E36: 0x6E3E2C, 0xD39A70: 0xDC9E60, 0xE0B088: 0xEDB878, 0xF0C8A0: 0xF6CC90
+        0xE8BE4A: 0xA08C50, 0xB98A24: 0x5C5A44, 0xF2CE5C: 0xAE9C5C, 0xDDAE38: 0x8C7E48, 0xE9BF48: 0x9C8A50, 0xCF9E2E: 0x7C7044, 0xFFE58A: 0xD8CC8C, 0xA87A1E: 0x5A5030,
+        0xC98A62: 0xC8874E,0x8A4E36: 0x6E3E2C, 0xD39A70: 0xDC9E60, 0xE0B088: 0xEDB878, 0xF0C8A0: 0xF6CC90
     ]
 }
 
@@ -157,7 +159,7 @@ extension Stage {
                 let r = (0.5 + 0.6 * hash(i, 71)) * k, l = CALayer(); l.backgroundColor = CGColor(srgbRed: 1, green: 1, blue: 0.94, alpha: 1); l.frame = CGRect(x: radius + hash(i, 72) * (w - radius * 2), y: 3 * k + hash(i, 73) * 34 * k, width: r * 2, height: r * 2); l.cornerRadius = r
                 into.addSublayer(l); loop(l, "opacity", 3 + 4 * hash(i, 74), off: hash(i, 75), [0.85, 0.25, 0.85])
             }
-            moon(a.moon, w * (a.isMorning ? 0.86 - 0.34 * depth : 0.14 + 0.34 * depth), top - (30 + 14 * depth) * k)
+            moon(a.moon, w * a.moonAt, top - (30 + 14 * depth) * k)
         }
         let n = [Air.Kind.clear: 0, .fair: 3, .cloudy: 7, .fog: 3, .rain: 8, .snow: 7, .storm: 9][a.kind] ?? 0
         for i in 0..<n {
