@@ -215,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let fakeMouse = ProcessInfo.processInfo.environment["DOCK_MOUSE"] != nil
     private func moved() { if fakeMouse { return }; let p = NSEvent.mouseLocation; docks.forEach { $0.pointer(p) } }
     /// Những phần cấu hình làm đổi bố cục dock.
-    private func key() -> String { let c = Store.shared.config, w = Store.shared.ws; return "\(c.language)|\(c.current)|\(c.iconSize)|\(c.magnifyOn)|\(c.magnify)|\(c.showOtherRunning)|\(c.city.name)|\(w.apps)|\(w.folders)|\(w.widgets)|\((w.spans ?? [:]).sorted { $0.key < $1.key })" }
+    private func key() -> String { let c = Store.shared.config, w = Store.shared.ws; return "\(c.language)|\(c.current)|\(c.iconSize)|\(c.magnifyOn)|\(c.magnify)|\(c.showOtherRunning)|\(c.showSpace)|\(c.city.name)|\(w.apps)|\(w.folders)|\(w.widgets)|\((w.spans ?? [:]).sorted { $0.key < $1.key })" }
     private func observeRunning() {
         withObservationTracking { _ = Apps.shared.running } onChange: { [weak self] in
             DispatchQueue.main.async { self?.docks.forEach { $0.rebuild() }; self?.observeRunning() }
@@ -301,6 +301,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         welcome?.close()        // cửa sổ chào mừng giữ dock hiện, làm sai các bài thử ẩn
         if ProcessInfo.processInfo.environment["DOCK_SELFTEST"] == "thu" { petTest(c, v, ev, check); print("HET"); fflush(stdout); return }
         let s = Store.shared, a = s.ws.apps
+        s.config.showSpace = false; c.rebuild(); check("nút Không gian tắt thì không có trên dock", c.slot(id: "ws") == nil)
+        s.config.showSpace = true; c.rebuild(); check("bật thì nút Không gian đứng đầu dock", c.state.slots.first?.id == "ws")
         v.mouseDown(with: ev(.leftMouseDown, mid(a[1])))
         for k in 1...6 { let p = mid(a[1]), q = mid(a[4]); v.mouseDragged(with: ev(.leftMouseDragged, CGPoint(x: p.x + (q.x + 12 - p.x) * Double(k) / 6, y: 35))) }
         v.mouseUp(with: ev(.leftMouseUp, .zero))

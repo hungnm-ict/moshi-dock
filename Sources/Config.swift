@@ -76,6 +76,7 @@ struct Config: Codable {
     var rise = Rise.auto
     var language = Language.vi
     var showOtherRunning = true
+    var showSpace = false
     var tuckOnPress = true
     var showPanes = true
     var showGlimpse = true

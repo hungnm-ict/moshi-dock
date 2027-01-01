@@ -124,7 +124,7 @@ final class DockController: NSObject {
     private var before: (ws: String, widgets: [WidgetKind], size: Double, zoom: Double, wide: Double)?
     func rebuild() {
         let ws = Store.shared.ws, was = state.slots, wasX0 = state.x0, wasR = state.x0 + state.total
-        var out: [DockItem] = [.workspace] + ws.apps.map { .app($0) }
+        var out: [DockItem] = (cfg.showSpace ? [.workspace] : []) + ws.apps.map { .app($0) }
         if cfg.showOtherRunning {
             let extra = Apps.shared.running.map(\.path).filter { !ws.apps.contains($0) && $0 != Bundle.main.bundlePath }
             var seen = Set<String>(); let uniq = extra.filter { seen.insert($0).inserted }
@@ -493,6 +493,10 @@ final class DockController: NSObject {
             z.submenu = zs; z.image = NSImage(systemSymbolName: "square.grid.3x1.below.line.grid.1x2", accessibilityDescription: nil) ?? NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil); m.addItem(z)
             m.act(tr("Bỏ tiện ích", "Remove widget"), "minus.circle") { st.ws.widgets.removeAll { $0 == k } }
         default:
+            let p = NSMenuItem(title: tr("Không gian: \(st.ws.name)", "Space: \(st.ws.name)"), action: nil, keyEquivalent: ""), ps = NSMenu()
+            for w in st.config.workspaces { ps.act(w.name, w.symbol) { st.config.current = w.id }.state = w.id == st.config.current ? .on : .off }
+            ps.addItem(.separator()); ps.act(tr("Sửa không gian…", "Edit spaces…"), "slider.horizontal.3") { AppDelegate.shared.openSettings(.workspaces) }
+            p.submenu = ps; p.image = NSImage(systemSymbolName: "square.stack", accessibilityDescription: nil); m.addItem(p); m.addItem(.separator())
             m.act(tr("Sắp xếp tiện ích…", "Arrange widgets…"), "square.grid.2x2") { AppDelegate.shared.openSettings(.widgets) }
             let w = NSMenuItem(title: tr("Thêm tiện ích", "Add widget"), action: nil, keyEquivalent: ""); let sub = NSMenu()
             for k in WidgetKind.allCases where !st.ws.widgets.contains(k) { sub.act(k.title, k.symbol) { st.ws.widgets.append(k) } }

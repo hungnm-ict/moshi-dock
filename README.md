@@ -79,7 +79,7 @@ Dành cho lúc chỉ cần một thanh dock, không cần cảnh.
 - **Thả file vào đúng cửa sổ:** kéo file tới icon, chờ thẻ hiện rồi thả vào cửa sổ muốn mở. Cuộn trên icon để lần lượt đổi cửa sổ của app.
 - **Gom cửa sổ:** kéo mọi cửa sổ về một màn hình. Rút màn hình phụ thì cửa sổ lạc ra ngoài tự quay về.
 - **Thoát khi đóng cửa sổ cuối:** tick app nào thì app đó thoát hẳn như trên Windows.
-- **Không gian:** mỗi không gian có bộ app và tiện ích riêng, đổi bằng phím tắt.
+- **Không gian:** mỗi không gian có bộ app và tiện ích riêng, đổi bằng chuột phải vào chỗ trống trên dock hoặc phím tắt. Nút Không gian ở đầu dock mặc định tắt, bật trong Cài đặt, mục Dock.
 - **Nhẹ máy:** cảnh chạy bằng Core Animation nên app không phải vẽ lại từng khung hình. Có nút tắt chuyển động.
 - **Không che app:** cho cảnh luôn nhô lên, tự hạ khi có cửa sổ ở dưới, hoặc bỏ cảnh chỉ giữ thanh dock.
 - **Hai ngôn ngữ:** tiếng Việt và tiếng Anh, đổi ngay trong Cài đặt.
