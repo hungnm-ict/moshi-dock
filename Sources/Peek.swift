@@ -64,7 +64,8 @@ final class Peek {
     private func fit(_ s: CGSize) {
         guard let p = panel, let c = owner, let at = c.slot(id: slot), s.width > 10 else { return }
         let f = c.screen.frame, x = (c.panel.frame.minX + at.x + at.w / 2 - s.width / 2).clamped(f.minX + 8, max(f.minX + 8, f.maxX - s.width - 8))
-        p.setFrame(NSRect(x: x, y: c.panel.frame.minY + DockController.margin + c.state.height + 12, width: s.width, height: s.height), display: true)
+        let y = isPanes ? DockController.above(icon: c.tallIcon, k: c.state.k) : DockController.margin + c.state.height + 12
+        p.setFrame(NSRect(x: x, y: c.panel.frame.minY + y, width: s.width, height: s.height), display: true)
         p.invalidateShadow()
     }
 

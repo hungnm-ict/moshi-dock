@@ -217,6 +217,18 @@ final class DockController: NSObject {
         if left0 != state.x0 { state.x0 = left0 }; if total != state.total { state.total = total }
         if h != state.height { state.height = h }; if k != state.k { state.k = k }
     }
+    static func above(icon: Double, k: Double) -> Double { margin + 12 * k + icon + 3 }
+    var restIcon: Double { cfg.iconSize * state.k }
+    var tallIcon: Double { restIcon * (cfg.magnifyOn && !Motion.reduced ? cfg.magnify : 1) }
+    func restCenter(_ id: String) -> Double? {
+        var x = state.rest0 + 9 * state.k
+        for i in items {
+            let w = width(i) * state.k
+            if i.id == id { return x + w / 2 }
+            x += w
+        }
+        return nil
+    }
     var dockRect: NSRect { NSRect(x: panel.frame.minX + state.x0, y: panel.frame.minY + Self.margin, width: state.total, height: state.height) }
     func screenPoint(_ p: CGPoint) -> NSPoint { NSPoint(x: p.x + panel.frame.minX, y: p.y + panel.frame.minY) }
     func slot(at x: Double) -> Slot? { state.slots.first { x >= $0.x && x < $0.x + $0.w } }
@@ -592,6 +604,13 @@ final class ActionItem: NSMenuItem {
 }
 extension NSMenu {
     @discardableResult func act(_ t: String, _ sym: String?, _ r: @escaping () -> Void) -> NSMenuItem { let i = ActionItem(t, sym, r); addItem(i); return i }
+    static let lip = 5.0
+    var shownHeight: Double {
+        let spare = items.enumerated().filter { $0.element.isAlternate }
+        spare.forEach { removeItem($0.element) }
+        defer { spare.forEach { insertItem($0.element, at: $0.offset) } }
+        return size.height
+    }
 }
 
 /// Nhận mọi thao tác chuột rồi chuyển cho bộ điều khiển; SwiftUI bên trong chỉ để vẽ.
@@ -646,8 +665,9 @@ final class DockContainer: NSView {
         let a = petAt(pt(e)), s = a == nil ? c.slot(at: pt(e).x) : nil, m = a.map { c.petMenu($0) } ?? c.menu(s)
         m.update()
         c.menuOpen = true
-        let x = (s.map { $0.x + $0.w / 2 } ?? pt(e).x) - m.size.width / 2
-        m.popUp(positioning: nil, at: NSPoint(x: x, y: (a.map { $0.ground + $0.y + 56 * Pets.shared.scale($0, c.state.k) } ?? DockController.margin + c.state.height + 8) + m.size.height), in: self)
+        let x = (s.flatMap { c.restCenter($0.id) } ?? pt(e).x) - m.size.width / 2
+        let floor = a.map { $0.ground + $0.y + 56 * Pets.shared.scale($0, c.state.k) + 5 } ?? DockController.above(icon: c.restIcon, k: c.state.k)
+        m.popUp(positioning: nil, at: NSPoint(x: x, y: floor + m.shownHeight - NSMenu.lip), in: self)
         c.menuOpen = false; if AppDelegate.shared.docks.contains(where: { $0 === c }) { c.pointer(NSEvent.mouseLocation) }      // đổi màn hình lúc menu đang mở thì dock này đã bỏ
     }
     override func scrollWheel(with e: NSEvent) {
