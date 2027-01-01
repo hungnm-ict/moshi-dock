@@ -3,7 +3,7 @@
 #import <objc/message.h>
 
 static NSString *const Info = @"kMRMediaRemoteNowPlayingInfo";
-static NSString *lastLine, *lastCover;
+static NSString *lastLine, *lastTitle, *lastCover;
 static Class request;
 static void (*readInfo)(dispatch_queue_t, void (^)(CFDictionaryRef));
 static Boolean (*send)(int, id);
@@ -64,8 +64,10 @@ static void look(void) {
         }
         NSString *line = out.description;
         if (![line isEqualToString:lastLine]) { lastLine = line; say(out); }
+        NSString *shown = out[@"title"] ?: @"";
+        if (![shown isEqualToString:lastTitle]) { lastTitle = shown; lastCover = nil; }
         NSData *cover = get(@"ArtworkData");
-        if (!title.length || ![cover isKindOfClass:[NSData class]] || !cover.length || cover.length > 12000000) { return; }
+        if (!shown.length || ![cover isKindOfClass:[NSData class]] || !cover.length || cover.length > 12000000) { return; }
         NSString *key = [NSString stringWithFormat:@"%@|%@|%lu|%lu", title, get(@"ArtworkIdentifier"), (unsigned long)cover.length, (unsigned long)cover.hash];
         if ([key isEqualToString:lastCover]) { return; }
         lastCover = key;

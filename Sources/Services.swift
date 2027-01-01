@@ -234,6 +234,7 @@ enum Script {
     var canSeek: Bool { duration > 0 && (!isFed || can.contains(NowFeed.Order.seek.rawValue)) }
     @ObservationIgnored private var coverTitle = ""
     @ObservationIgnored private var artKey = ""
+    @ObservationIgnored private var kept: [(of: String, image: NSImage)] = []
     @ObservationIgnored private var tab = ""
     @ObservationIgnored private var seen: Set<String> = []
     @ObservationIgnored private var ears = ("", 0)
@@ -248,7 +249,7 @@ enum Script {
         let from = Source(id: n.app), name = Player.site("https://" + n.artist).map { Player.clean(n.title, $0) } ?? n.title
         if source != from { source = from }
         if name != title || n.artist != artist || n.album != album { setTrack(name, n.artist, n.album) }
-        if coverTitle != n.title { coverTitle = n.title; artKey = "fed"; paint(nil) }
+        if coverTitle != n.title { coverTitle = n.title; artKey = "fed"; paint(kept.first { $0.of == coverTitle + "\n" + artist }?.image) }
         duration = n.duration; can = Set(n.can); rate = n.rate > 0 ? n.rate : 1
         position = n.elapsed; stamp = n.at > 0 ? Date(timeIntervalSince1970: n.at) : Date()
         if playing != n.playing { playing = n.playing }
@@ -258,6 +259,8 @@ enum Script {
         func wide(_ i: NSImage) -> Int { i.representations.map(\.pixelsWide).max() ?? 0 }
         if let old = art, wide(old) >= wide(image) { return }
         paint(image)
+        let key = coverTitle + "\n" + artist
+        kept = kept.filter { $0.of != key }.suffix(5) + [(key, image)]
     }
     private func paint(_ image: NSImage?) {
         art = image
