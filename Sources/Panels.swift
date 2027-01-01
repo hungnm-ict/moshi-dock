@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-enum PopKind: Equatable { case widget(WidgetKind), folder(String), workspaces, peek, panes }
+enum PopKind: Equatable { case widget(WidgetKind), folder(String), workspaces, panes, app(String), trash }
 
 final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -17,6 +17,7 @@ final class Popup {
     private(set) var kind: PopKind?
     private var panel: KeyPanel?
     private var anchor = 0.0
+    private var perch = 0.0
     var isOpen: Bool { panel != nil }
 
     func toggle(_ k: PopKind, _ c: DockController, _ s: Slot) {
@@ -24,10 +25,10 @@ final class Popup {
         show(k, c, s)
     }
     func show(_ k: PopKind, _ c: DockController, _ s: Slot, key: Bool = true) {
-        close(); Peek.shared.hide(now: true)
-        kind = k; owner = c; anchor = c.panel.frame.minX + s.x + s.w / 2
+        let isSwap = Peek.shared.isOpen; close()
+        kind = k; owner = c; anchor = c.panel.frame.minX + s.x + s.w / 2; perch = c.perch(s.item)
         let (p, size) = Self.make(k) { [weak self] size in self?.fit(size) }
-        panel = p; fit(size); p.alphaValue = Motion.reduced ? 1 : 0
+        panel = p; fit(size); p.alphaValue = Motion.reduced || isSwap ? 1 : 0
         if key { p.makeKeyAndOrderFront(nil) } else { p.orderFrontRegardless() }; c.sync()
         NSAnimationContext.runAnimationGroup { $0.duration = 0.14; p.animator().alphaValue = 1 }
     }
@@ -49,10 +50,11 @@ final class Popup {
         guard let p = panel, let o = owner, s.width > 10 else { return }
         let f = o.screen.frame
         let x = (anchor - s.width / 2).clamped(f.minX + 8, f.maxX - s.width - 8)
-        let above = o.panel.frame.minY + DockController.margin + o.state.height + 12, ceiling = f.maxY - NSStatusBar.system.thickness - 4 - s.height
+        let above = o.panel.frame.minY + perch, ceiling = f.maxY - NSStatusBar.system.thickness - 4 - s.height
         p.setFrame(NSRect(x: x, y: max(f.minY, min(above, ceiling)), width: s.width, height: s.height), display: true); p.invalidateShadow()
     }
     func close() {
+        Peek.shared.hide(now: true)
         guard let p = panel else { return }
         let o = owner; panel = nil; owner = nil; kind = nil
         p.orderOut(nil); p.close(); o?.sync(); o?.pointer(NSEvent.mouseLocation)
@@ -80,11 +82,12 @@ struct PopFrame: Seen {
             case .widget(.quota): QuotaPanel()
             case .folder(let p): FolderPanel(path: p)
             case .workspaces: WorkspacePanel()
-            case .peek: MusicPeek()
             case .panes: PaneCard()
+            case .app(let p): AppCard(path: p)
+            case .trash: TrashPanel()
             }
         }
-        .padding(kind == .workspaces ? 7 : [.peek, .panes, .widget(.music), .widget(.weather), .widget(.calendar)].contains(kind) ? 0 : 16)
+        .padding(kind == .workspaces ? 7 : [.panes, .widget(.clipboard), .widget(.music), .widget(.weather), .widget(.calendar)].contains(kind) ? 0 : 16)
         .tint(theme.tint)
         .fixedSize()
         .sized { onSize($0) }
@@ -204,29 +207,6 @@ struct FocusPanel: Seen {
     }
 }
 
-struct ClipPanel: Seen {
-    @State private var copied: UUID?
-    var seen: some View {
-        let c = Clipboard.shared
-        VStack(alignment: .leading, spacing: 8) {
-            HStack { Text(tr("Bảng nhớ tạm", "Clipboard")).font(.system(size: 13, weight: .semibold)); Spacer(); if !c.clips.isEmpty { Button(tr("Xoá hết", "Clear all")) { c.clips = [] }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) } }
-            if c.clips.isEmpty {
-                Text(Clipboard.denied ? tr("macOS đang chặn Moshi Dock đọc bảng nhớ tạm. Bật lại trong Cài đặt hệ thống, mục Quyền riêng tư.", "macOS is blocking Moshi Dock from the clipboard. Turn it back on in System Settings, Privacy.") : tr("Chép một đoạn chữ, nó sẽ hiện ở đây. Moshi Dock chỉ giữ trong bộ nhớ, thoát là mất.", "Copy some text and it shows here. Moshi Dock keeps it in memory only, so quitting clears it."))
-                    .font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-            } else {
-                ScrollView { VStack(spacing: 2) { ForEach(c.clips) { x in
-                    Button { c.copy(x); copied = x.id; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { Popup.shared.close() } } label: {
-                        HStack(alignment: .top) {
-                            Text(x.text.prefix(300).trimmingCharacters(in: .whitespacesAndNewlines)).font(.system(size: 13)).lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(copied == x.id ? tr("Đã chép", "Copied") : VN.time(x.date)).font(.system(size: 11)).foregroundStyle(Theme.dim)
-                        }
-                    }.buttonStyle(Ghost(pad: 8))
-                } } }.frame(height: min(320, Double(c.clips.count) * 48)).padding(.horizontal, -8)
-            }
-        }.frame(width: 320)
-    }
-}
-
 struct FolderPanel: Seen {
     var path: String
     @State private var files: [(url: URL, date: Date)] = []
@@ -237,17 +217,7 @@ struct FolderPanel: Seen {
                 Button(tr("Mở Finder", "Open Finder")) { NSWorkspace.shared.open(URL(fileURLWithPath: path)); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
             if failed { Text(tr("Moshi Dock chưa được phép đọc thư mục này.", "Moshi Dock may not read this folder yet.")).font(.system(size: 13)).foregroundStyle(Theme.dim); Button(tr("Mở phần quyền riêng tư", "Open Privacy settings")) { openPrivacy("FilesAndFolders") } }
             else if files.isEmpty { Text(tr("Thư mục đang trống.", "This folder is empty.")).font(.system(size: 13)).foregroundStyle(Theme.dim) }
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(82), spacing: 6), count: 4), alignment: .leading, spacing: 6) {
-                ForEach(files, id: \.url) { f in
-                    Button { NSWorkspace.shared.open(f.url); Popup.shared.close() } label: {
-                        VStack(spacing: 4) {
-                            FileThumb(url: f.url).frame(width: 52, height: 52)
-                            Text(f.url.pathExtension == "app" ? Apps.shared.name(f.url.path) : f.url.lastPathComponent).font(.system(size: 11)).lineLimit(2).multilineTextAlignment(.center).truncationMode(.middle).frame(width: 74, height: 28, alignment: .top)
-                        }
-                    }.buttonStyle(Ghost(pad: 4)).help(f.url.lastPathComponent)
-                        .onDrag { NSItemProvider(object: f.url as NSURL) }
-                }
-            }
+            FileGrid(files: files.map(\.url)) { NSWorkspace.shared.open($0); Popup.shared.close() }
         }.frame(width: 346).onAppear(perform: load)
     }
     private func load() {
@@ -265,7 +235,7 @@ struct FileThumb: Seen {
     var url: URL
     @State private var img: NSImage?
     var seen: some View {
-        Image(nsImage: img ?? NSWorkspace.shared.icon(forFile: url.path)).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 5))
+        Image(nsImage: img ?? NSWorkspace.shared.face(url)).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 5))
             .task { let r = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 104, height: 104), scale: 2, representationTypes: .thumbnail)
                 if let t = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: r) { img = t.nsImage } }
     }

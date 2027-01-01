@@ -20,7 +20,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .weather: tr("Nhiệt độ, 24 giờ tới và 5 ngày tới", "Temperature, the next 24 hours and 5 days")
         case .system: tr("CPU, bộ nhớ, pin, ổ đĩa, mạng", "CPU, memory, battery, disk, network")
         case .focus: tr("Hẹn giờ tập trung", "Focus timer")
-        case .clipboard: tr("20 đoạn chữ đã chép gần nhất", "The last 20 texts you copied")
+        case .clipboard: tr("Chữ, ảnh, video và file đã chép, bấm để dán vào app đang dùng", "Text, pictures, videos and files you copied, click to paste into the app in use")
         case .voice: tr("Ghi micro hoặc tiếng của máy, nghe lại ngay trên dock", "Record the microphone or system audio and play it back on the dock")
         case .quota: tr("Claude và Codex đã dùng bao nhiêu, bao giờ làm mới", "How much of Claude and Codex is used, and when it resets")
         case .pet: tr("Cho ăn, chơi bóng, vuốt ve bạn nhỏ trên dock", "Feed, play ball with and pet the little friend on your dock")
@@ -79,6 +79,7 @@ struct Config: Codable {
     var showSpace = false
     var tuckOnPress = true
     var showPanes = true
+    var showCards = true
     var showGlimpse = true
     var leavers: [String] = []
     var badges = true

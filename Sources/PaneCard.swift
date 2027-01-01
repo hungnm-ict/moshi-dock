@@ -37,6 +37,7 @@ struct PaneCard: Seen {
                     Button(tr("Bật", "Turn on")) { Peek.shared.hide(now: true); if !ScreenAccess.shared.ask(nil) { ScreenAccess.shared.open() } }.controlSize(.small)
                 }.padding(.horizontal, 10).padding(.bottom, 6).frame(width: 300)
             }
+            if !Facts.shared.of(set.path).isBlank { AppLine(path: set.path).padding(.horizontal, 10).padding(.top, 1).padding(.bottom, 6).frame(width: wide) }
         }.padding(4)
     }
 }

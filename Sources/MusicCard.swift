@@ -52,30 +52,6 @@ struct TrackWords: Seen {
     }
 }
 
-struct MusicPeek: Seen {
-    static let width = 284.0
-    var seen: some View {
-        let m = Music.shared
-        VStack(spacing: 0) {
-            CoverStage(width: Self.width)
-            VStack(spacing: 11) {
-                TrackWords(size: 14)
-                if m.duration > 0 {
-                    TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                        HStack(spacing: 9) {
-                            Text(VN.clock(m.now))
-                            GeometryReader { g in
-                                Capsule().fill(.white.opacity(0.24)); Capsule().fill(m.hue ?? .white).frame(width: max(4, g.size.width * (m.now / m.duration).clamped(0, 1)))
-                            }.frame(height: 4)
-                            Text(VN.clock(m.duration))
-                        }.font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.85))
-                    }
-                }
-            }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 15)
-        }.frame(width: Self.width).background { Mood() }.environment(\.colorScheme, .dark)
-    }
-}
-
 struct Scrubber: Seen {
     var width: Double
     @State var drag: Double?

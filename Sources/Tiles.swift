@@ -15,7 +15,7 @@ extension WidgetKind {
         case (.weather, 1): tr("Nhiệt độ", "Temperature"); case (.weather, 2): tr("Nhiệt độ, trạng thái trời", "Temperature, conditions"); case (.weather, 3): tr("Cao thấp trong ngày", "High and low today"); case (.weather, _): tr("Năm giờ tới", "Next five hours")
         case (.system, 1): "CPU"; case (.system, 2): tr("CPU và bộ nhớ", "CPU and memory"); case (.system, 3): tr("CPU, bộ nhớ, ổ đĩa", "CPU, memory, disk"); case (.system, _): tr("Biểu đồ CPU", "CPU chart")
         case (.focus, 1): tr("Vòng đếm", "Countdown ring"); case (.focus, 2): tr("Giờ còn lại", "Time left"); case (.focus, _): tr("Giờ còn lại, nút chạy", "Time left, start button")
-        case (.clipboard, 1): tr("Số đoạn đã chép", "Number of clips"); case (.clipboard, 2): tr("Số đoạn, có nhãn", "Number of clips, with label"); case (.clipboard, _): tr("Đoạn chép gần nhất", "Latest clip")
+        case (.clipboard, 1): tr("Số mục đã chép", "Number of items"); case (.clipboard, 2): tr("Số mục, có nhãn", "Number of items, with label"); case (.clipboard, _): tr("Mục chép gần nhất", "Latest item")
         case (.voice, 1): tr("Nút micro", "Mic button"); case (.voice, 2): tr("Nút ghi, thời gian", "Record button, time"); case (.voice, _): tr("Nút ghi, sóng âm", "Record button, sound wave")
         case (.capture, 1): tr("Nút máy ảnh", "Camera button"); case (.capture, 2): tr("Chụp vùng", "Capture area"); case (.capture, _): tr("Chụp vùng, cả màn hình, quay", "Area, full screen, record")
         case (.quota, 1): tr("Vòng ngoài Claude, vòng trong Codex", "Outer ring Claude, inner ring Codex"); case (.quota, 2): tr("Hai vòng phần trăm", "Two percent rings"); case (.quota, 3): tr("Hai thanh phần trăm", "Two percent bars"); case (.quota, _): tr("Phần trăm, giờ làm mới", "Percent, reset time")
@@ -84,7 +84,9 @@ extension WidgetTile {
             let m = Music.shared
             HStack(spacing: 8 * k) {
                 ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k)
-                two(m.hasTrack ? m.title : tr("Nhạc", "Music"), m.hasTrack ? m.artist : tr("Chưa phát", "Not playing")).frame(maxWidth: .infinity, alignment: .leading)
+                TimelineView(.periodic(from: .now, by: m.artist.isEmpty && m.playing ? 20 : 3600)) { _ in
+                    two(m.hasTrack ? m.title : tr("Nhạc", "Music"), m.hasTrack ? m.under : tr("Chưa phát", "Not playing")).frame(maxWidth: .infinity, alignment: .leading)
+                }
                 HStack(spacing: 0) { if m.canSkip { plain("backward.fill") }; plain(m.playing ? "pause.fill" : "play.fill"); if m.canSkip { plain("forward.fill") } }
             }.padding(.leading, 6 * k).padding(.trailing, 3 * k)
         case (.calendar, 1):
@@ -214,10 +216,12 @@ extension WidgetTile {
                 if let d { VStack(alignment: .leading, spacing: 5 * k) { meter("fork.knife", d.food); meter("heart.fill", d.joy) }.frame(width: 52 * k) }
             }.padding(.leading, 5 * k).padding(.trailing, 9 * k) }
         case (.clipboard, 2):
-            HStack(spacing: 8 * k) { Image(systemName: "doc.on.clipboard").font(.system(size: 18 * k, weight: .medium)); two(tr("Đã chép", "Copied"), tr("\(Clipboard.shared.clips.count) đoạn", "\(Clipboard.shared.clips.count) clips")) }.padding(.horizontal, 8 * k)
+            HStack(spacing: 8 * k) { Image(systemName: "doc.on.clipboard").font(.system(size: 18 * k, weight: .medium)); two(tr("Đã chép", "Copied"), tr("\(Clipboard.shared.clips.count) mục", Clipboard.shared.clips.count == 1 ? "1 item" : "\(Clipboard.shared.clips.count) items")) }.padding(.horizontal, 8 * k)
         case (.clipboard, 3):
-            let t = Clipboard.shared.clips.first?.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            HStack(spacing: 9 * k) { Image(systemName: "doc.on.clipboard").font(.system(size: 18 * k, weight: .medium)); Text(t.map { String($0.prefix(80)) } ?? tr("Chép một đoạn chữ để thấy ở đây", "Copy some text to see it here")).font(f(11.5)).foregroundStyle(t == nil ? look.sub : look.ink).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }.padding(.horizontal, 9 * k)
+            let c = Clipboard.shared.clips.first
+            HStack(spacing: 9 * k) {
+                if let c, c.small != nil || !c.files.isEmpty { ClipFace(clip: c, side: 30 * k).id(c.id) } else { Image(systemName: "doc.on.clipboard").font(.system(size: 18 * k, weight: .medium)) }
+                Text(c.map { String($0.title.prefix(80)) } ?? tr("Chép gì đó để thấy ở đây", "Copy something to see it here")).font(f(11.5)).foregroundStyle(c == nil ? look.sub : look.ink).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }.padding(.horizontal, 9 * k)
         default: content
         }
     }

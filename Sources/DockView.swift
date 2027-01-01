@@ -235,7 +235,9 @@ struct WidgetTile: Seen {
                 ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k)
                 VStack(alignment: .leading, spacing: 1 * k) {
                     Text(m.hasTrack ? m.title : tr("Nhạc", "Music")).font(f(12.5, .semibold))
-                    Text(m.hasTrack ? m.artist : tr("Chưa phát", "Not playing")).font(f(11)).foregroundStyle(look.sub)
+                    TimelineView(.periodic(from: .now, by: m.artist.isEmpty && m.playing ? 20 : 3600)) { _ in
+                        Text(m.hasTrack ? m.under : tr("Chưa phát", "Not playing")).font(f(11)).foregroundStyle(look.sub)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: m.playing ? "pause.fill" : "play.fill").font(.system(size: 14 * k)).frame(width: 18 * k)
                     .swapping()

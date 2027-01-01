@@ -72,7 +72,9 @@ Dành cho lúc chỉ cần một thanh dock, không cần cảnh.
 ## Tính năng
 
 - **11 tiện ích:** nhạc, lịch, đồng hồ, thời tiết, hệ thống, tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, thú nuôi, hạn mức AI. Lịch và đồng hồ có ngày âm.
-- **Nhạc và phim từ app nào cũng được:** dock hỏi macOS đang phát gì, nên đổi clip, đổi trang hay đổi app đều theo kịp. Rê chuột vào để xem ảnh bìa lớn, bấm vào để tua, nhảy 10 giây và xem lời. Trang phim không gửi ảnh bìa thì dock lấy một khung hình của phim đang phát trong trình duyệt; ảnh đó cũng chỉ nằm trong bộ nhớ.
+- **Nhạc và phim từ app nào cũng được:** dock hỏi macOS đang phát gì, nên đổi clip, đổi trang hay đổi app đều theo kịp. Rê chuột vào là hiện thẻ có ảnh bìa lớn, tua, nhảy 10 giây và lời bài hát. Trang phim không gửi ảnh bìa thì dock lấy một khung hình của phim đang phát trong trình duyệt; ảnh đó cũng chỉ nằm trong bộ nhớ.
+- **Bảng nhớ tạm có lịch sử:** giữ 60 mục gần nhất gồm chữ, link, ảnh, video và file, có ô lọc và xem trước. Bấm vào mục nào là dán thẳng vào app đang dùng (cần quyền Trợ năng), ⌃⌥V mở nhanh. Chỉ nằm trong bộ nhớ, thoát là mất, và bỏ qua mật khẩu mà trình quản lý mật khẩu đã đánh dấu.
+- **Thẻ khi rê chuột:** tiện ích nào cũng xem nhanh được, thư mục và Thùng rác hiện file bên trong, app chưa mở hiện phiên bản, dung lượng và lần mở cuối. Đưa chuột lên thẻ để bấm, hoặc tắt trong Cài đặt, mục Dock.
 - **Xem trước cửa sổ:** rê vào app đang mở để thấy mọi cửa sổ của nó, kể cả ở không gian khác, rồi mở hoặc đóng đúng cửa sổ đó. Ảnh cửa sổ chỉ chụp lúc rê vào, chỉ nằm trong bộ nhớ và không gửi đi đâu.
 - **Xếp cửa sổ ngay trên ảnh:** đưa ra giữa, nửa trái, nửa phải, phóng to, sang màn hình kia. Kéo ảnh thả ở đâu thì cửa sổ sang đó, dừng chuột trên ảnh để nhìn thử cửa sổ cỡ thật, bấm chuột giữa để đóng.
 - **Nhớ cặp cửa sổ:** hai cửa sổ từng xếp cạnh nhau thì bấm một lần là hiện lại cả hai.

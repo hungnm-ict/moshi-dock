@@ -46,10 +46,11 @@ struct Finding: Identifiable {
             Finding(id: "tuck", tab: .dock, names: ("Bấm lần nữa để thu nhỏ", "Click again to minimize"), words: "minimize thu nhỏ ẩn hide click bấm icon"),
             Finding(id: "panes", tab: .dock, names: ("Xem trước cửa sổ khi rê chuột", "Preview windows on hover"), words: "preview windows hover cửa sổ ảnh thu nhỏ thumbnail"),
             Finding(id: "glimpse", tab: .dock, names: ("Nhìn thử cửa sổ cỡ thật", "Peek at the real window"), words: "peek aero preview xem trước to"),
+            Finding(id: "cards", tab: .dock, names: ("Thẻ thông tin khi rê chuột", "Info cards on hover"), words: "preview hover widget tiện ích thư mục thùng rác trash folder app"),
             Finding(id: "leavers", tab: .dock, names: ("Thoát khi đóng cửa sổ cuối", "Quit when the last window closes"), words: "quit close tắt app đóng thoát windows ram"),
             Finding(id: "spaceTile", tab: .dock, names: ("Hiện nút Không gian trên dock", "Show the Space button on the dock"), words: "workspace space biểu tượng đầu first icon"),
             Finding(id: "space", tab: .workspaces, names: ("Thêm hoặc xoá không gian", "Add or delete a space"), words: "workspace"),
-            Finding(id: "shortcuts", tab: .workspaces, names: ("Phím tắt", "Keyboard shortcuts"), words: "bàn phím hotkey chụp quay ghi capture record"),
+            Finding(id: "shortcuts", tab: .workspaces, names: ("Phím tắt", "Keyboard shortcuts"), words: "bàn phím hotkey chụp quay ghi capture record clipboard bảng nhớ tạm"),
             Finding(id: "apps", tab: .workspaces, names: ("Ứng dụng trên dock", "Apps on the dock"), words: "ghim pin thêm add"),
             Finding(id: "folders", tab: .workspaces, names: ("Thư mục trên dock", "Folders on the dock"), words: "downloads tải về thêm add"),
         ]

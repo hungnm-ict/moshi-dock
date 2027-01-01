@@ -219,6 +219,7 @@ final class DockController: NSObject {
         if h != state.height { state.height = h }; if k != state.k { state.k = k }
     }
     static func above(icon: Double, k: Double) -> Double { margin + 12 * k + icon + 3 }
+    func perch(_ i: DockItem) -> Double { i.isIcon ? Self.above(icon: tallIcon, k: state.k) : Self.margin + state.height + 12 }
     var restIcon: Double { cfg.iconSize * state.k }
     var tallIcon: Double { restIcon * (cfg.magnifyOn && !Motion.reduced ? cfg.magnify : 1) }
     func restCenter(_ id: String) -> Double? {
@@ -464,6 +465,14 @@ final class DockController: NSObject {
         }
     }
 
+    private func addMenu(_ m: NSMenu, after: WidgetKind? = nil) {
+        let st = Store.shared, w = NSMenuItem(title: tr("Thêm tiện ích", "Add widget"), action: nil, keyEquivalent: ""), sub = NSMenu()
+        for k in WidgetKind.allCases where !st.ws.widgets.contains(k) {
+            sub.act(k.title, k.symbol) { let i = after.flatMap { st.ws.widgets.firstIndex(of: $0) }; st.ws.widgets.insert(k, at: i.map { $0 + 1 } ?? st.ws.widgets.count) }
+        }
+        w.submenu = sub; w.image = NSImage(systemSymbolName: "plus.square", accessibilityDescription: nil); w.isEnabled = !sub.items.isEmpty; m.addItem(w)
+    }
+
     func menu(_ s: Slot?) -> NSMenu {
         let m = NSMenu(); m.autoenablesItems = false
         let st = Store.shared
@@ -492,15 +501,15 @@ final class DockController: NSObject {
             for n in k.sizes { zs.act("\(n)×1, \(k.note(n).prefix(1).lowercased() + k.note(n).dropFirst())", nil) { st.ws.setSpan(k, n) }.state = st.ws.span(k) == n ? .on : .off }
             z.submenu = zs; z.image = NSImage(systemSymbolName: "square.grid.3x1.below.line.grid.1x2", accessibilityDescription: nil) ?? NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil); m.addItem(z)
             m.act(tr("Bỏ tiện ích", "Remove widget"), "minus.circle") { st.ws.widgets.removeAll { $0 == k } }
+            m.addItem(.separator()); addMenu(m, after: k)
+            m.act(tr("Sắp xếp tiện ích…", "Arrange widgets…"), "square.grid.2x2") { AppDelegate.shared.openSettings(.widgets) }
         default:
             let p = NSMenuItem(title: tr("Không gian: \(st.ws.name)", "Space: \(st.ws.name)"), action: nil, keyEquivalent: ""), ps = NSMenu()
             for w in st.config.workspaces { ps.act(w.name, w.symbol) { st.config.current = w.id }.state = w.id == st.config.current ? .on : .off }
             ps.addItem(.separator()); ps.act(tr("Sửa không gian…", "Edit spaces…"), "slider.horizontal.3") { AppDelegate.shared.openSettings(.workspaces) }
             p.submenu = ps; p.image = NSImage(systemSymbolName: "square.stack", accessibilityDescription: nil); m.addItem(p); m.addItem(.separator())
             m.act(tr("Sắp xếp tiện ích…", "Arrange widgets…"), "square.grid.2x2") { AppDelegate.shared.openSettings(.widgets) }
-            let w = NSMenuItem(title: tr("Thêm tiện ích", "Add widget"), action: nil, keyEquivalent: ""); let sub = NSMenu()
-            for k in WidgetKind.allCases where !st.ws.widgets.contains(k) { sub.act(k.title, k.symbol) { st.ws.widgets.append(k) } }
-            w.submenu = sub; w.image = NSImage(systemSymbolName: "plus.square", accessibilityDescription: nil); w.isEnabled = !sub.items.isEmpty; m.addItem(w)
+            addMenu(m)
             if !Pets.shared.list.isEmpty { m.act(Pets.shared.hidden ? tr("Hiện thú", "Show pets") : tr("Ẩn thú", "Hide pets"), Pets.shared.hidden ? "eye" : "eye.slash") { Pets.shared.hidden.toggle() } }
             let h = NSMenuItem(title: tr("Khi có cửa sổ che", "When a window covers it"), action: nil, keyEquivalent: ""); let hs = NSMenu()
             for x in HideMode.allCases { hs.act(x.title, nil) { st.config.hideMode = x }.state = st.config.hideMode == x ? .on : .off }

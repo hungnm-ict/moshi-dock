@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         PetMind.shared.start(); every(2) { PetMind.shared.tick() }
         every(1) { if !self.fakeMouse { if self.uses(.music) { NowFeed.shared.start() } else { NowFeed.shared.stop() } }
             if self.uses(.music), !NowFeed.shared.isAlive, Music.shared.isDue,!self.fakeMouse || ProcessInfo.processInfo.environment["DOCK_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["DOCK_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
-        every(1.5) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
+        every(0.8) { if self.uses(.clipboard), !self.fakeMouse { Clipboard.shared.tick() } }
         every(30) { [weak self] in Skies.shared.tick(); self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
         Pulse.at("tiện ích, thùng rác, nhạc"); refreshWidgets(); Trash.shared.tick(); _ = Music.shared; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }
         Apps.shared.setBadges(store.config.badges)
@@ -133,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             switch i {
             case 0: Capture.shared.shot(.region)
             case 1: Capture.shared.on ? Capture.shared.stop() : Capture.shared.record(.full)
+            case 3: self.openClips()
             default: Voice.shared.toggle() }
         }
         HotKeys.install()
@@ -210,6 +211,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { openSettings(); return false }
 
     private func every(_ t: Double, _ f: @escaping () -> Void) { let x = Timer(timeInterval: t, repeats: true) { _ in f() }; x.tolerance = t * 0.2; RunLoop.main.add(x, forMode: .common); timers.append(x) }
+    private func openClips() {
+        let at = NSEvent.mouseLocation
+        guard let c = docks.first(where: { $0.screen.frame.contains(at) }) ?? docks.first, let s = c.slot(id: "w:clipboard") else { return }
+        Clipboard.shared.tick(); Popup.shared.toggle(.widget(.clipboard), c, s)
+    }
     private func uses(_ k: WidgetKind) -> Bool { Store.shared.ws.widgets.contains(k) || Arranger.shared.editing && k != .clipboard }
     private func refreshWidgets() { if uses(.weather) { Weather.shared.tick() }; if uses(.system) { SystemStats.shared.tick() }; if uses(.quota), !fakeMouse || ProcessInfo.processInfo.environment["DOCK_QUOTA"] != nil { Quota.shared.tick() } }
     let fakeMouse = ProcessInfo.processInfo.environment["DOCK_MOUSE"] != nil
