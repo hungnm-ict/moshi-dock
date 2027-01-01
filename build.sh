@@ -7,6 +7,7 @@ OUT=${OUT:-~/Library/Caches/moshi-dock-build}; OUT=${~OUT}; mkdir -p $OUT
 APP="$OUT/Moshi Dock.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 xcrun swiftc -sdk $SDK -target arm64-apple-macos26.0 -module-name MoshiDock -swift-version 5 ${=FAST:--O -wmo} -parse-as-library Sources/*.swift -o "$APP/Contents/MacOS/MoshiDock"
+xcrun clang -isysroot $SDK -target arm64-apple-macos26.0 -O2 -fobjc-arc -dynamiclib -framework Foundation Helper/now.m -o "$APP/Contents/Resources/now.dylib"
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

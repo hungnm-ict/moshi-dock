@@ -17,7 +17,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .music: tr("Spotify, Apple Music, YouTube, SoundCloud, VLC… Có lời bài hát với Spotify và Apple Music", "Spotify, Apple Music, YouTube, SoundCloud, VLC… With lyrics for Spotify and Apple Music")
         case .calendar: tr("Sự kiện kế tiếp, lịch tháng kèm âm lịch", "Next event, month view with lunar dates")
         case .clock: tr("Giờ hiện tại và giờ các thành phố khác", "The time here and in other cities")
-        case .weather: tr("Nhiệt độ, 12 giờ tới và 5 ngày tới", "Temperature, the next 12 hours and 5 days")
+        case .weather: tr("Nhiệt độ, 24 giờ tới và 5 ngày tới", "Temperature, the next 24 hours and 5 days")
         case .system: tr("CPU, bộ nhớ, pin, ổ đĩa, mạng", "CPU, memory, battery, disk, network")
         case .focus: tr("Hẹn giờ tập trung", "Focus timer")
         case .clipboard: tr("20 đoạn chữ đã chép gần nhất", "The last 20 texts you copied")

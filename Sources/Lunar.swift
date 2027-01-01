@@ -20,7 +20,7 @@ enum Lunar {
         let d = (1.914600 - 0.004817 * T - 0.000014 * T2) * sinD(M) + (0.019993 - 0.000101 * T) * sinD(2 * M) + 0.000290 * sinD(3 * M), L = (L0 + d - 360 * ((L0 + d) / 360).rounded(.down)) / 30
         return Int(L) % 12
     }
-    private static func jd(_ d: Int, _ m: Int, _ y: Int) -> Int { let a = (14 - m) / 12, Y = y + 4800 - a, M = m + 12 * a - 3; return d + (153 * M + 2) / 5 + 365 * Y + Y / 4 - Y / 100 + Y / 400 - 32045 }
+    static func jd(_ d: Int, _ m: Int, _ y: Int) -> Int { let a = (14 - m) / 12, Y = y + 4800 - a, M = m + 12 * a - 3; return d + (153 * M + 2) / 5 + 365 * Y + Y / 4 - Y / 100 + Y / 400 - 32045 }
     private static func month11(_ y: Int) -> Int { let k = Int((Double(jd(31, 12, y) - 2415021) / 29.530588853).rounded(.down)), n = newMoon(k); return sun(n) >= 9 ? newMoon(k - 1) : n }
     private static func leapOffset(_ a: Int) -> Int { let k = Int(((Double(a) - 2415021.076998695) / 29.530588853 + 0.5).rounded(.down)); var i = 1, last = 0, arc = sun(newMoon(k + i)); repeat { last = arc; i += 1; arc = sun(newMoon(k + i)) } while arc != last && i < 14; return i - 1 }
 

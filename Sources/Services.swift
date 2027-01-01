@@ -224,14 +224,47 @@ enum Script {
     var allowed = false
     var lyrics: [Line] = []
     var lyricState = ""
+    var mood: NSImage?
+    var hue: Color?
+    var rate = 1.0
+    var can: Set<Int> = []
+    private(set) var isFed = false
+    var canSkip: Bool { !isFed || can.contains(NowFeed.Order.next.rawValue) }
+    var canGoBack: Bool { !isFed || can.contains(NowFeed.Order.previous.rawValue) }
+    var canSeek: Bool { duration > 0 && (!isFed || can.contains(NowFeed.Order.seek.rawValue)) }
+    @ObservationIgnored private var coverTitle = ""
     @ObservationIgnored private var artKey = ""
     @ObservationIgnored private var tab = ""
     @ObservationIgnored private var seen: Set<String> = []
     @ObservationIgnored private var ears = ("", 0)
     @ObservationIgnored private var reading = false
 
-    var now: Double { min(duration > 0 ? duration : .infinity, position + (playing ? Date().timeIntervalSince(stamp) : 0)) }
+    var now: Double { max(0, min(duration > 0 ? duration : .infinity, position + (playing ? Date().timeIntervalSince(stamp) * rate : 0))) }
     var hasTrack: Bool { !title.isEmpty }
+
+    func take(_ n: NowItem?) {
+        guard let n, !n.title.isEmpty else { lost(); return }
+        isFed = true; allowed = true; tab = ""; raw = ""
+        let from = Source(id: n.app), name = Player.site("https://" + n.artist).map { Player.clean(n.title, $0) } ?? n.title
+        if source != from { source = from }
+        if name != title || n.artist != artist || n.album != album { setTrack(name, n.artist, n.album) }
+        if coverTitle != n.title { coverTitle = n.title; artKey = "fed"; paint(nil) }
+        duration = n.duration; can = Set(n.can); rate = n.rate > 0 ? n.rate : 1
+        position = n.elapsed; stamp = n.at > 0 ? Date(timeIntervalSince1970: n.at) : Date()
+        if playing != n.playing { playing = n.playing }
+    }
+    func cover(_ image: NSImage, of name: String) {
+        guard isFed, name == coverTitle else { return }
+        func wide(_ i: NSImage) -> Int { i.representations.map(\.pixelsWide).max() ?? 0 }
+        if let old = art, wide(old) >= wide(image) { return }
+        paint(image)
+    }
+    private func paint(_ image: NSImage?) {
+        art = image
+        let look = image.flatMap(CoverLook.init)
+        mood = look?.mood; hue = look?.hue
+    }
+    func lost() { guard isFed else { return }; isFed = false; can = []; rate = 1; coverTitle = ""; clear() }
 
     init() {
         let c = DistributedNotificationCenter.default()
@@ -246,7 +279,7 @@ enum Script {
     private func isRunning(_ s: Source) -> Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: s.id).isEmpty }
 
     private func note(_ i: [AnyHashable: Any]?, _ s: Source) {
-        guard let i else { return }
+        guard let i, !isFed else { return }
         let play = (i["Player State"] as? String) == "Playing"
         if !play && playing && source != s { return }
         source = s
@@ -263,6 +296,23 @@ enum Script {
     func reveal() {
         guard let s = source, let app = Player.url(s.id) else { return }
         let isSafari = s.kind == .safari
+        if isFed, isSafari || s.kind == .chromium, let word = title.components(separatedBy: CharacterSet(charactersIn: "\"\\\n\r")).max(by: { $0.count < $1.count }), word.count > 3 {
+            Script.run("""
+            tell application id "\(s.id)"
+              repeat with w in windows
+                set ts to \(isSafari ? "name" : "title") of tabs of w
+                repeat with i from 1 to count ts
+                  if (item i of ts) contains "\(word)" then
+                    \(isSafari ? "set current tab of w to tab i of w" : "set active tab index of w to i")
+                    set index of w to 1
+                    return
+                  end if
+                end repeat
+              end repeat
+            end tell
+            """) { _ in Apps.shared.open(app.path) }
+            return
+        }
         guard isSafari || s.kind == .chromium, allowed, !tab.isEmpty, !tab.contains("\""), !tab.contains("\\") else { Apps.shared.open(app.path); return }
         Script.run("""
         tell application id "\(s.id)"
@@ -279,7 +329,7 @@ enum Script {
         end tell
         """) { _ in Apps.shared.open(app.path) }
     }
-    private func clear() { playing = false; title = ""; artist = ""; album = ""; duration = 0; position = 0; art = nil; artKey = ""; lyrics = []; tab = "" }
+    private func clear() { playing = false; title = ""; artist = ""; album = ""; duration = 0; position = 0; paint(nil); artKey = ""; lyrics = []; tab = "" }
 
     // MARK: Trình duyệt và trình phát khác
 
@@ -289,7 +339,7 @@ enum Script {
     @ObservationIgnored private var heardAt = 0.0
     /// Phải nghe thấy tiếng hai lần liền mới tính, để tiếng thông báo không bị nhầm là đang phát.
     func listen() {
-        guard !asking else { return }; asking = true; heardAt = CACurrentMediaTime()
+        guard !asking, !isFed else { return }; asking = true; heardAt = CACurrentMediaTime()
         // Hỏi CoreAudio mất vài chục mili giây, làm ở luồng riêng để hoạt cảnh không khựng.
         Self.ear.async {
             let a = Player.audible(), run = a.isEmpty ? [] : Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)), on = Set(a.compactMap { Player.owner($0, running: run) })
@@ -299,6 +349,7 @@ enum Script {
     private static let ear = DispatchQueue(label: "moshidock.ear", qos: .utility)
     @ObservationIgnored private var asking = false
     private func heard(_ on: Set<String>) {
+        if isFed { return }
         if playing, let s = source, s.kind == .script { ears = ("", 0); return }
         let cur = source?.kind == .script ? nil : source?.id
         guard let id = cur.flatMap({ on.contains($0) ? $0 : nil }) ?? on.sorted().first(where: { Player.kind($0).map { $0 != .script } ?? false }) else {
@@ -357,9 +408,10 @@ enum Script {
         }
     }
     private func show(_ p: Player.Page, _ s: Source, _ on: Bool, _ url: String) {
+        if isFed { return }
         if playing, let c = source, c.kind == .script { return }       // Spotify vừa phát xen vào
         if s != source || p.title != raw || url != tab {
-            source = s; tab = url; raw = p.title; setTrack(p.title, p.artist.isEmpty ? s.site.isEmpty ? s.app : s.site : p.artist, ""); duration = 0; art = nil; artKey = p.title + url
+            source = s; tab = url; raw = p.title; setTrack(p.title, p.artist.isEmpty ? s.site.isEmpty ? s.app : s.site : p.artist, ""); duration = 0; paint(nil); artKey = p.title + url
             if let l = p.lookup { lookup(l, artKey, fill: p.artist.isEmpty) }
         }
         allowed = true; if playing != on { playing = on }
@@ -378,13 +430,13 @@ enum Script {
                 guard self.artKey == key, fill || t.hasPrefix(self.title) else { return }
                 if fill, !by.isEmpty { self.artist = by; if !t.isEmpty { self.title = t } }
                 guard let a = (j["thumbnail_url"] as? String).flatMap(URL.init(string:)), a.scheme == "https", let h = a.host, ["ytimg.com", "sndcdn.com"].contains(where: { h.hasSuffix("." + $0) }) else { return }
-                URLSession.shared.dataTask(with: a) { d, _, _ in let i = d.flatMap(NSImage.init(data:)); DispatchQueue.main.async { if self.artKey == key { self.art = i } } }.resume()
+                URLSession.shared.dataTask(with: a) { d, _, _ in let i = d.flatMap(NSImage.init(data:)); DispatchQueue.main.async { if self.artKey == key { self.paint(i) } } }.resume()
             }
         }.resume()
     }
 
     func refresh(_ s: Source? = nil, ask: Bool = false) {
-        guard let s = s ?? source, isRunning(s) else { return }
+        guard !isFed, let s = s ?? source, isRunning(s) else { return }
         guard s.kind == .script else { read(s.id, on: playing); return }
         Script.permission(s.id, ask: ask) { st in
             if s == self.source || self.source == nil { self.allowed = st == 0 }
@@ -397,7 +449,7 @@ enum Script {
               return (player state as text) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (album of t) & linefeed & player position & linefeed & \(extra)
             end tell
             """) { d in
-                guard let p = d?.stringValue?.components(separatedBy: "\n"), p.count >= 7 else { return }
+                guard !self.isFed, let p = d?.stringValue?.components(separatedBy: "\n"), p.count >= 7 else { return }
                 let play = p[0] == "playing"
                 if self.source != nil, self.source != s, self.playing, !play { return }
                 self.source = s; self.allowed = true
@@ -411,19 +463,27 @@ enum Script {
     private func loadArt(_ s: Source, _ url: String) {
         let key = title + artist + album
         guard key != artKey else { return }
-        artKey = key; art = nil
+        artKey = key; paint(nil)
         if s == .spotify, let u = URL(string: url), u.scheme == "https" {
             URLSession.shared.dataTask(with: u) { d, _, _ in
                 let img = d.flatMap(NSImage.init(data:))
-                DispatchQueue.main.async { if self.artKey == key { self.art = img } }
+                DispatchQueue.main.async { if self.artKey == key { self.paint(img) } }
             }.resume()
         } else if s == .apple {
             Script.run("tell application id \"com.apple.Music\" to return raw data of artwork 1 of current track") { d in
-                if self.artKey == key, let d { self.art = NSImage(data: d.data) }
+                if self.artKey == key, let d { self.paint(NSImage(data: d.data)) }
             }
         }
     }
     func command(_ c: String) {
+        if isFed {
+            switch c {
+            case "playpause": position = now; stamp = Date(); playing.toggle(); NowFeed.shared.order(.toggle)
+            case "next track": NowFeed.shared.order(.next)
+            default: NowFeed.shared.order(.previous)
+            }
+            return
+        }
         if let s = source, hasTrack, isRunning(s), s.kind != .script { other(s, c); return }
         let s = source ?? (isRunning(.apple) && !isRunning(.spotify) ? .apple : .spotify)
         guard isRunning(s) else {
@@ -453,7 +513,10 @@ enum Script {
             Script.run(v.contains("\n") ? "tell application id \"\(s.id)\"\ntell document 1\nif playing then\npause\nelse\nplay\nend if\nend tell\nend tell" : "tell application id \"\(s.id)\" to \(v)") { _ in if c == "playpause" { self.playing.toggle() }; again() }
         }
     }
-    func seek(_ t: Double) { position = t; stamp = Date(); command("set player position to \(Int(t))") }
+    func seek(_ t: Double) {
+        let goal = t.clamped(0, max(0, duration - 0.5)); position = goal; stamp = Date()
+        if isFed { NowFeed.shared.order(.seek, goal) } else { command("set player position to \(Int(goal))") }
+    }
 
     func loadLyrics() {
         guard hasTrack, lyrics.isEmpty, lyricState != tr("Đang tìm lời…", "Looking for lyrics…") else { return }
@@ -507,8 +570,12 @@ enum Script {
     func reload() {
         guard granted else { return }
         let now = Date(), end = Calendar.current.date(byAdding: .day, value: 14, to: now)!
-        items = store.events(matching: store.predicateForEvents(withStart: now, end: end, calendars: nil))
-            .filter { $0.endDate > now }.sorted { $0.startDate < $1.startDate }.prefix(30)
+        items = Array(between(now, end).prefix(30))
+    }
+    func between(_ from: Date, _ to: Date) -> [Item] {
+        guard granted else { return [] }
+        return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: nil))
+            .filter { $0.endDate > from }.sorted { $0.startDate < $1.startDate }
             .map { Item(id: ($0.eventIdentifier ?? "") + "\($0.startDate.timeIntervalSince1970)", title: $0.title ?? tr("Không tên", "Untitled"), start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay, color: Color(nsColor: $0.calendar.color)) }
     }
     var next: Item? { let n = Date(); return items.first { !$0.allDay && $0.end > n } ?? items.first { $0.end > n } }
@@ -546,7 +613,7 @@ func openPrivacy(_ pane: String) {
 
 @Observable final class Weather {
     static let shared = Weather()
-    struct Hour: Identifiable { var id: Int; var label: String; var temp: Double; var code: Int; var night: Bool }
+    struct Hour: Identifiable { var id: Int; var label: String; var temp: Double; var code: Int; var night: Bool; var rain = 0 }
     struct Day: Identifiable { var id: Int; var label: String; var lo: Double; var hi: Double; var code: Int; var rain: Int }
     var temp: Double?
     var feels = 0.0
@@ -556,6 +623,8 @@ func openPrivacy(_ pane: String) {
     var night = false
     var hours: [Hour] = []
     var days: [Day] = []
+    var sunrise = ""
+    var sunset = ""
     var failed = false
     @ObservationIgnored private var city: City?
     @ObservationIgnored private var last = Date.distantPast
@@ -565,7 +634,7 @@ func openPrivacy(_ pane: String) {
         guard c != city || Date().timeIntervalSince(last) > (failed ? 120 : 1200) else { return }
         if c != city { temp = nil }
         city = c; last = Date()
-        let u = "https://api.open-meteo.com/v1/forecast?latitude=\(c.lat)&longitude=\(c.lon)&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=6&timezone=auto"
+        let u = "https://api.open-meteo.com/v1/forecast?latitude=\(c.lat)&longitude=\(c.lon)&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&forecast_days=6&timezone=auto"
         URLSession.shared.dataTask(with: URL(string: u)!) { d, _, _ in
             let j = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
             DispatchQueue.main.async { if self.city == c { self.parse(j) } }
@@ -581,9 +650,11 @@ func openPrivacy(_ pane: String) {
         wind = (cur["wind_speed_10m"] as? NSNumber)?.doubleValue ?? 0
         code = (cur["weather_code"] as? NSNumber)?.intValue ?? 0
         night = (cur["is_day"] as? NSNumber)?.intValue == 0
-        let times = hr["time"] as? [String] ?? [], ht = dbl(hr["temperature_2m"]), hc = dbl(hr["weather_code"]), hd = dbl(hr["is_day"])
+        let times = hr["time"] as? [String] ?? [], ht = dbl(hr["temperature_2m"]), hc = dbl(hr["weather_code"]), hd = dbl(hr["is_day"]), hp = dbl(hr["precipitation_probability"])
         let from = times.firstIndex { $0 > nowS } ?? 0
-        hours = (from..<min(from + 12, times.count, ht.count, hc.count, hd.count)).map { Hour(id: $0, label: String(times[$0].suffix(5).prefix(2)) + "h", temp: ht[$0], code: Int(hc[$0]), night: hd[$0] == 0) }
+        hours = (from..<max(from, min(from + 24, times.count, ht.count, hc.count, hd.count))).map { Hour(id: $0, label: "\(Int(times[$0].suffix(5).prefix(2)) ?? 0)h", temp: ht[$0], code: Int(hc[$0]), night: hd[$0] == 0, rain: $0 < hp.count ? Int(hp[$0]) : 0) }
+        func clock(_ k: String) -> String { (dy[k] as? [String])?.first.map { String($0.suffix(5)) } ?? "" }
+        sunrise = clock("sunrise"); sunset = clock("sunset")
         let dt = dy["time"] as? [String] ?? [], hi = dbl(dy["temperature_2m_max"]), lo = dbl(dy["temperature_2m_min"]), dc = dbl(dy["weather_code"]), r = dbl(dy["precipitation_probability_max"])
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
         days = (0..<min(dt.count, hi.count, lo.count, dc.count, r.count)).map { i in
@@ -632,7 +703,7 @@ enum VN {
         if m < 60 { return tr("\(time(i.start)), còn \(max(1, m)) phút", "\(time(i.start)), in \(max(1, m)) min") }
         return day.isEmpty ? time(i.start) : "\(day), \(time(i.start))"
     }
-    static func clock(_ s: Double) -> String { let t = max(0, Int(s)); return String(format: "%d:%02d", t / 60, t % 60) }
+    static func clock(_ s: Double) -> String { let t = max(0, Int(s)); return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60) }
 }
 
 // MARK: - Hệ thống

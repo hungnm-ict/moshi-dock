@@ -242,7 +242,7 @@ final class DockController: NSObject {
         let pet = onScreen && shown && state.primary && !now ? Pets.shared.hit(p, state.k) : nil
         if pet?.id != state.petHover { state.petHover = pet?.id }
         let h = now ? slot(at: p.x)?.id : nil
-        if h != state.hovered { state.hovered = h }
+        if h != state.hovered { state.hovered = h; Peek.shared.hover(self, h) }
         if state.drag == nil { let ig = !now && pet == nil && holding == nil; if panel.ignoresMouseEvents != ig { panel.ignoresMouseEvents = ig } }
         lastPointer = CACurrentMediaTime()
         if now || amp > 0.001 || edgeReveal || state.reveal < 1 { wake() }
@@ -328,12 +328,13 @@ final class DockController: NSObject {
         if glide(dt) { busy = true }
         if follow(dt) { busy = true }
         if moved { layout(); busy = true
-            if inside, let h = slot(at: mouse.x)?.id, h != state.hovered { state.hovered = h } }
+            if inside, let h = slot(at: mouse.x)?.id, h != state.hovered { state.hovered = h; Peek.shared.hover(self, h) } }
 
         // Đang chơi, cho ăn hay vuốt ve thú thì dock chờ xong, thêm một nhịp rồi mới ẩn.
         if state.primary, Pets.shared.busy { petUntil = t + 1.4 }
         let show = forced || edgeReveal || (full == .no && (t < petUntil || overview || cfg.hideMode == .always || (cfg.hideMode == .dodge && !covered)))
         let rT = show ? 1.0 : 0.0
+        if !show { Peek.shared.leave(self) }
         if abs(state.reveal - rT) > 0.003 { state.reveal += (rT - state.reveal) * (1 - exp(-dt * 13)); busy = true } else if state.reveal != rT { state.reveal = rT; if rT == 0, state.primary { Pets.shared.rest() } }
 
         if !pops.isEmpty, state.reveal > 0.3, rT == 1, visible { pops.forEach(drop) }      // dock đã hiện thì nhảy tiếp trên dock
@@ -429,7 +430,7 @@ final class DockController: NSObject {
         let u = Music.shared
         if u.hasTrack, u.source?.id == Apps.shared.app(path)?.bundleIdentifier {
             line(); m.act(u.playing ? tr("Tạm dừng", "Pause") : tr("Phát", "Play"), u.playing ? "pause.fill" : "play.fill") { u.command("playpause") }
-            m.act(tr("Bài tiếp", "Next track"), "forward.end.fill") { u.command("next track") }; m.act(tr("Bài trước", "Previous track"), "backward.end.fill") { u.command("previous track") }
+            if u.canSkip { m.act(tr("Bài tiếp", "Next track"), "forward.end.fill") { u.command("next track") } }; if u.canGoBack { m.act(tr("Bài trước", "Previous track"), "backward.end.fill") { u.command("previous track") } }
         }
         let tops = AppMenu.tops(r.pid)
         if tops.count > 1 { line(); for c in AppMenu.quick(AppMenu.items(tops[1].menu)) { AppMenu.add(c, to: m, path) } }
@@ -460,7 +461,7 @@ final class DockController: NSObject {
             m.act(tr("Mở Thùng rác", "Open Trash"), "trash") { NSWorkspace.shared.open(Trash.url) }
             m.act(tr("Dọn Thùng rác…", "Empty Trash…"), "trash.slash") { Trash.shared.emptyAll() }
         case .widget(let k):
-            if k == .music { m.act(tr("Bài trước", "Previous track"), "backward.end") { Music.shared.command("previous track") }; m.act(tr("Bài tiếp", "Next track"), "forward.end") { Music.shared.command("next track") }; m.addItem(.separator()) }
+            if k == .music, Music.shared.canSkip { m.act(tr("Bài trước", "Previous track"), "backward.end") { Music.shared.command("previous track") }; m.act(tr("Bài tiếp", "Next track"), "forward.end") { Music.shared.command("next track") }; m.addItem(.separator()) }
             if k == .capture {
                 if Capture.shared.on { m.act(tr("Dừng quay", "Stop recording"), "stop.circle") { Capture.shared.stop() } }
                 else { m.act(tr("Chụp vùng", "Capture area"), "rectangle.dashed") { Capture.shared.shot(.region) }; m.act(tr("Chụp cả màn hình", "Capture full screen"), "display") { Capture.shared.shot(.full) }; m.act(tr("Quay vùng", "Record area"), "rectangle.dashed.badge.record") { Capture.shared.record(.region) }; m.act(tr("Quay cả màn hình", "Record full screen"), "record.circle") { Capture.shared.record(.full) } }
@@ -640,7 +641,7 @@ final class DockContainer: NSView {
     }
     override func rightMouseDown(with e: NSEvent) {
         guard let c else { return }
-        Popup.shared.close()
+        Popup.shared.close(); Peek.shared.hide(now: true)
         let a = petAt(pt(e)), s = a == nil ? c.slot(at: pt(e).x) : nil, m = a.map { c.petMenu($0) } ?? c.menu(s)
         m.update()
         c.menuOpen = true

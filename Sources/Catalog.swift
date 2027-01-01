@@ -83,9 +83,6 @@ struct Theme {
     /// Nền rối mắt thì lót thẻ dưới biểu tượng đầu dock và thùng rác.
     var busy: Bool { Mural.book[id]?.isBusy ?? [.sonmai, .gachbong, .khoivuong, .longdat, .anhhung].contains(id) }
 
-    /// Biểu tượng thời tiết nhiều màu có mây trắng, chìm trên bảng sáng.
-    static var skyMode: SymbolRenderingMode { isDark ? .multicolor : .monochrome }
-
     func look(_ k: WidgetKind) -> TileLook {
         switch id {
         case .caphe where k == .clock: return TileLook(fill: Color(hex: 0x26352D), ink: Color(hex: 0xF3F1E4), sub: Color(hex: 0xC3CFC2), line: Color(hex: 0xA87B4B))

@@ -28,6 +28,7 @@ extension WidgetKind {
         switch self {
         case .music:
             if n == 2 || n == 4 {
+                if !Music.shared.canSkip { return r < 38 ? { Music.shared.command("playpause") } : nil }
                 if r < 34 { return { Music.shared.command("next track") } }
                 if r < 62 { return { Music.shared.command("playpause") } }
                 if n == 4 && r < 92 { return { Music.shared.command("previous track") } }
@@ -78,13 +79,13 @@ extension WidgetTile {
                 if Music.shared.playing { Image(systemName: "waveform").font(.system(size: 9 * k, weight: .bold)).foregroundStyle(.white).padding(3 * k).background(.black.opacity(0.7), in: Circle()).offset(x: 2 * k, y: 2 * k) }
             }
         case (.music, 2):
-            HStack(spacing: 0) { ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k); Spacer(minLength: 0); plain(Music.shared.playing ? "pause.fill" : "play.fill"); plain("forward.fill") }.padding(.leading, 6 * k).padding(.trailing, 3 * k)
+            HStack(spacing: 0) { ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k); Spacer(minLength: 0); plain(Music.shared.playing ? "pause.fill" : "play.fill"); if Music.shared.canSkip { plain("forward.fill") } }.padding(.leading, 6 * k).padding(.trailing, 3 * k)
         case (.music, 4):
             let m = Music.shared
             HStack(spacing: 8 * k) {
                 ArtView(size: 40 * k, radius: (theme.tileRadius - 6) * k)
                 two(m.hasTrack ? m.title : tr("Nhạc", "Music"), m.hasTrack ? m.artist : tr("Chưa phát", "Not playing")).frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 0) { plain("backward.fill"); plain(m.playing ? "pause.fill" : "play.fill"); plain("forward.fill") }
+                HStack(spacing: 0) { if m.canSkip { plain("backward.fill") }; plain(m.playing ? "pause.fill" : "play.fill"); if m.canSkip { plain("forward.fill") } }
             }.padding(.leading, 6 * k).padding(.trailing, 3 * k)
         case (.calendar, 1):
             TimelineView(.everyMinute) { t in

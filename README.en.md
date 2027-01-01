@@ -55,6 +55,7 @@ For when you want a dock and no scene.
 ## Features
 
 - **11 widgets:** music, calendar, clock, weather, system, focus, clipboard, voice, screenshot and recording, pets, AI limits. The calendar and clock show the Vietnamese lunar date.
+- **Music and films from any app:** the dock asks macOS what is playing, so it keeps up when you change the clip, the site or the app. Hover for the large cover, click to seek, jump 10 seconds and read the lyrics.
 - **Spaces:** each space has its own apps and widgets, and you switch with a shortcut.
 - **Light:** scenes run on Core Animation, so the app does not redraw every frame. Motion can be turned off.
 - **Stays out of the way:** keep the scene above the dock, let it lower when a window is behind it, or show only the bar.
@@ -84,8 +85,8 @@ Moshi Dock can hide the macOS Dock while it runs and puts it back as it was when
 | --- | --- |
 | Open-Meteo | City coordinates, for the weather |
 | LRCLIB | Song and artist, when you open the lyrics |
-| YouTube, SoundCloud | The address of the song playing in the browser, for the channel name and cover |
-| Spotify | Album covers are downloaded |
+| YouTube, SoundCloud | The address of the song playing in the browser, for the channel name and cover, only when macOS cannot say what is playing |
+| Spotify | Album covers are downloaded, only when macOS cannot say what is playing |
 
 The AI limits widget asks through the `claude` and `codex` tools already on your Mac, and only when that widget is on.
 

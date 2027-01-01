@@ -111,7 +111,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         every(3) { if self.uses(.system) { SystemStats.shared.tick() } }
         PetMind.shared.start(); every(2) { PetMind.shared.tick() }
-        every(1) { if self.uses(.music), Music.shared.isDue,!self.fakeMouse || ProcessInfo.processInfo.environment["DOCK_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["DOCK_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
+        every(1) { if !self.fakeMouse { if self.uses(.music) { NowFeed.shared.start() } else { NowFeed.shared.stop() } }
+            if self.uses(.music), !NowFeed.shared.isAlive, Music.shared.isDue,!self.fakeMouse || ProcessInfo.processInfo.environment["DOCK_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["DOCK_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
         every(1.5) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
         every(30) { [weak self] in Skies.shared.tick(); self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
         Pulse.at("tiện ích, thùng rác, nhạc"); refreshWidgets(); Trash.shared.tick(); _ = Music.shared; Apps.shared.onRing = { [weak self] p in self?.docks.forEach { $0.ring(p) } }; Apps.shared.onFront = { [weak self] p in self?.docks.forEach { $0.calm(p) } }

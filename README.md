@@ -72,6 +72,7 @@ Dành cho lúc chỉ cần một thanh dock, không cần cảnh.
 ## Tính năng
 
 - **11 tiện ích:** nhạc, lịch, đồng hồ, thời tiết, hệ thống, tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, thú nuôi, hạn mức AI. Lịch và đồng hồ có ngày âm.
+- **Nhạc và phim từ app nào cũng được:** dock hỏi macOS đang phát gì, nên đổi clip, đổi trang hay đổi app đều theo kịp. Rê chuột vào để xem ảnh bìa lớn, bấm vào để tua, nhảy 10 giây và xem lời.
 - **Không gian:** mỗi không gian có bộ app và tiện ích riêng, đổi bằng phím tắt.
 - **Nhẹ máy:** cảnh chạy bằng Core Animation nên app không phải vẽ lại từng khung hình. Có nút tắt chuyển động.
 - **Không che app:** cho cảnh luôn nhô lên, tự hạ khi có cửa sổ ở dưới, hoặc bỏ cảnh chỉ giữ thanh dock.
@@ -101,8 +102,8 @@ Moshi Dock ẩn được Dock của macOS trong lúc chạy và trả lại như
 | --- | --- |
 | Open-Meteo | Toạ độ thành phố, để lấy thời tiết |
 | LRCLIB | Tên bài và ca sĩ, khi mở lời bài hát |
-| YouTube, SoundCloud | Địa chỉ bài đang phát trên trình duyệt, để lấy tên kênh và ảnh bìa |
-| Spotify | Tải ảnh bìa đĩa |
+| YouTube, SoundCloud | Địa chỉ bài đang phát trên trình duyệt, để lấy tên kênh và ảnh bìa, chỉ khi macOS không cho biết đang phát gì |
+| Spotify | Tải ảnh bìa đĩa, chỉ khi macOS không cho biết đang phát gì |
 
 Tiện ích Hạn mức AI hỏi qua công cụ `claude` và `codex` có sẵn trên máy, chỉ khi bật tiện ích đó.
 
@@ -111,6 +112,7 @@ Tiện ích Hạn mức AI hỏi qua công cụ `claude` và `codex` có sẵn t
 | Thư mục | Nội dung |
 | --- | --- |
 | `Sources/` | Toàn bộ code Swift |
+| `Helper/` | Phần nhỏ đọc macOS đang phát gì và tua |
 | `Assets/` | Hình thú, nhân vật và phím tắt ghi âm |
 | `tools/` | Script tách hình thú và tạo phím tắt |
 | `docs/` | Ảnh cho trang này |
