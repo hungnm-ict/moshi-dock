@@ -18,7 +18,7 @@ This project is based on [Dock Studio](https://github.com/kiichingo/dock-studio)
 
 ## Virtual pets
 
-Six kinds: tabby cat, calico cat, corgi, octopus, cloud sheep and buffalo calf. They hatch from eggs and grow over the days you use your Mac.
+Seven kinds: tabby cat, calico cat, corgi, octopus, cloud sheep, buffalo calf and capybara. They hatch from eggs and grow over the days you use your Mac.
 
 <img src="docs/thu.jpg" alt="The three pet panels: Home, Closet and Pet book" width="100%">
 
@@ -92,6 +92,6 @@ The AI limits widget asks through the `claude` and `codex` tools already on your
 ## Credits and rights
 
 - The original app is [Dock Studio](https://github.com/kiichingo/dock-studio) by kiichingo. Its repository states no licence, so rights to the original code stay with its author. This version is kept as a GitHub fork.
-- The six new pets were drawn with AI, then cut out and adjusted. Outfits, food and decor are original drawings.
+- The seven new pets were drawn with AI, then cut out and adjusted. Outfits, food and decor are original drawings.
 - The silhouettes of pets still to come and some characters come from Microsoft's [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), under the MIT licence, see [LICENSE.txt](Assets/fluent/LICENSE.txt).
 - The game themes are original drawings inspired by the games and use none of their files. Game names belong to their owners, and this project is not affiliated with them.

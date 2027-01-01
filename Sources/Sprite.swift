@@ -23,6 +23,7 @@ struct Cut: Decodable {
     var head: [Double]
     var eyes: [[Double]]?
     var lids: [String]?
+    var bare: [Double]?
 }
 
 final class Cel {
@@ -32,7 +33,7 @@ final class Cel {
 
 enum Sprites {
     static let unit = 56.0 / 270
-    static let headWidth: [PetKind: Double] = [.tabby: 160, .calico: 164, .corgi: 148, .octo: 190, .cloud: 168, .buffalo: 150]
+    static let headWidth: [PetKind: Double] = [.tabby: 160, .calico: 164, .corgi: 148, .octo: 190, .cloud: 168, .buffalo: 150, .capy: 150]
     private static let caps: [String: (size: Double, down: Double)] = ["nonla": (1, 17), "beanie": (1, 16), "crown": (0.9, 8), "noel": (1, 16), "chef": (1, 12), "nightcap": (1, 16)]
     private static let layers: [(part: String, mode: CGBlendMode)] = [("tuck", .destinationOut), ("shade", .sourceAtop), ("back", .destinationOver), ("front", .normal)]
     static let steps = 8
@@ -119,6 +120,7 @@ enum Sprites {
                 c.restoreGState()
             }
         }
+        if let bare = cut.bare, wear.contains(where: { Closet.slot($0) == .head && $0 != "headphones" }) { c.clear(CGRect(x: bare[0], y: bare[1] - 2, width: bare[2], height: bare[3] + 2)) }
         for item in wear {
             if item == "headphones", eyes.count == 1 {
                 let k = (headWidth[kind] ?? cut.head[2]) / 78, x = eyes[0][0] + (pose == "walk" ? -27 : 27) * k, y = eyes[0][1]

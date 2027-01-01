@@ -75,7 +75,7 @@ struct PetPanel: Seen {
     private func foods(_ p: Pets, _ d: PetData) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 7) {
             if let food = Closet.favourite(d.kind) { dish(food, d.kind.food, isNew: false) { p.feed(d.id) } }
-            ForEach(Closet.foods) { f in dish(f.id, f.title, isNew: !d.tally.dishes.contains(f.id)) { p.feed(d.id, f.id) } }
+            ForEach(Closet.foods.filter { $0.id != Closet.favourite(d.kind) }) { f in dish(f.id, f.title, isNew: !d.tally.dishes.contains(f.id)) { p.feed(d.id, f.id) } }
         }
     }
     private func dish(_ id: String, _ title: String, isNew: Bool, _ run: @escaping () -> Void) -> some View {

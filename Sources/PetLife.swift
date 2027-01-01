@@ -29,7 +29,7 @@ enum Closet {
         Item(id: "kem", names: ("kem", "ice cream"), price: 0), Item(id: "trasua", names: ("trà sữa", "milk tea"), price: 0), Item(id: "comnam", names: ("cơm nắm", "rice ball"), price: 0)
     ]
     static func slot(_ id: String) -> WearSlot { switch id { case "glasses", "shades": .face; case "flower", "bow": .ear; default: .head } }
-    static func favourite(_ k: PetKind) -> String? { switch k { case .tabby, .calico: "fish"; case .corgi: "bone"; case .octo: "shrimp"; case .cloud: "candy"; case .buffalo: "grass"; default: nil } }
+    static func favourite(_ k: PetKind) -> String? { switch k { case .tabby, .calico: "fish"; case .corgi: "bone"; case .octo: "shrimp"; case .cloud: "candy"; case .buffalo: "grass"; case .capy: "duahau"; default: nil } }
 }
 
 enum PetForm: String, Codable {
@@ -127,8 +127,8 @@ struct PetHome: Codable, Equatable {
 }
 
 extension PetKind {
-    static let drawn: [PetKind] = [.tabby, .calico, .corgi, .octo, .cloud, .buffalo]
-    static let book: [PetKind] = drawn + [.phuquoc, .fox, .rabbit, .capy, .duck]
+    static let drawn: [PetKind] = [.tabby, .calico, .corgi, .octo, .cloud, .buffalo, .capy]
+    static let book: [PetKind] = drawn + [.phuquoc, .fox, .rabbit, .duck]
     var isDrawn: Bool { Self.drawn.contains(self) }
 }
 

@@ -18,7 +18,7 @@ Dự án này sửa lại từ [Dock Studio](https://github.com/kiichingo/dock-s
 
 ## Thú ảo
 
-Sáu loài: mèo mướp, mèo tam thể, corgi, bạch tuộc, cừu mây và nghé. Thú nở từ trứng, lớn dần theo những ngày bạn dùng máy.
+Bảy loài: mèo mướp, mèo tam thể, corgi, bạch tuộc, cừu mây, nghé và capybara. Thú nở từ trứng, lớn dần theo những ngày bạn dùng máy.
 
 <img src="docs/thu.jpg" alt="Ba bảng của thú: Nhà, Tủ đồ và Sổ thú" width="100%">
 
@@ -118,6 +118,6 @@ Tiện ích Hạn mức AI hỏi qua công cụ `claude` và `codex` có sẵn t
 ## Nguồn và bản quyền
 
 - App gốc là [Dock Studio](https://github.com/kiichingo/dock-studio) của kiichingo. Repo gốc không ghi giấy phép, nên quyền với phần code gốc vẫn thuộc về tác giả. Bản này được giữ ở dạng fork trên GitHub.
-- Sáu loài thú mới được vẽ bằng AI rồi tách nền và chỉnh lại. Đồ mặc, đồ ăn và đồ bày là hình tự vẽ.
+- Bảy loài thú mới được vẽ bằng AI rồi tách nền và chỉnh lại. Đồ mặc, đồ ăn và đồ bày là hình tự vẽ.
 - Bóng của các loài sắp có và một số nhân vật lấy từ [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) của Microsoft, giấy phép MIT, xem [LICENSE.txt](Assets/fluent/LICENSE.txt).
 - Các giao diện game là hình tự vẽ theo cảm hứng từ game, không dùng file nào của game. Tên game thuộc về hãng làm ra nó, dự án này không liên quan tới họ.

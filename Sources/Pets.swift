@@ -352,9 +352,7 @@ func foodArt(_ g: GraphicsContext, _ k: PetKind, _ left: Double) {
         case .rabbit:
             l.fill(SVG.path("M-11 -2.4 C-7 -6.6 1 -8.4 5.6 -7.4 C8.4 -6.4 8.2 -1.6 5.4 -0.8 C0 0.6 -7 -0.4 -11 -2.4 Z"), with: .linearGradient(Gradient(colors: [Color(hex: 0xF79A3E), Color(hex: 0xDB6A1C)]), startPoint: pt(0, -7), endPoint: pt(0, 0))); l.stroke(SVG.path("M-4 -5.6 L-3 -4 M0 -7 L0.6 -5 M3 -1.2 L2.6 -2.8 M-2 -1 L-1.6 -2.2"), with: c(0xA94A0E, 0.8), lineWidth: 0.6)
             for y in [-11.0, -7, -3.4] { l.fill(SVG.path("M6 -4.4 C9 -6 12 -6 15 -4.4 C12 -3 9 -3 6 -4.4 Z").applying(.init(rotationAngle: (y + 7) * 0.07)), with: c(0x57A34A)) }
-        case .capy:
-            l.fill(SVG.path("M-11 -8.6 C-9 2.4 9 2.4 11 -8.6 Z"), with: c(0x2F7D3E)); l.fill(SVG.path("M-9.8 -8.6 C-8 0.8 8 0.8 9.8 -8.6 Z"), with: c(0xEAF3D6)); l.fill(SVG.path("M-8.8 -8.6 C-7.2 -0.4 7.2 -0.4 8.8 -8.6 Z"), with: c(0xEE4B4B)); for (x, y) in [(-4.6, -6.4), (-1.2, -4.2), (2.6, -6.2), (5.4, -7), (1.2, -7.2)] { l.fill(oval(x, y, 0.6, 0.95), with: c(0x26150F)) }
-        case .octo, .cloud, .buffalo: if let food = Closet.favourite(k) { l.thing("food-\(food)", CGRect(x: -10, y: -18, width: 20, height: 20)) }
+        case .octo, .cloud, .buffalo, .capy: if let food = Closet.favourite(k) { l.thing("food-\(food)", CGRect(x: -10, y: -18, width: 20, height: 20)) }
         case .duck: for i in 0..<16 { let x = -9 + 18 * hash(i, 1), y = -1.4 - 2.6 * hash(i, 2) * (1 - abs(x) / 11); l.scoped { m in m.translateBy(x: x, y: y); m.rotate(by: .radians(hash(i, 3) * 2 - 1)); m.fill(oval(0, 0, 1.7, 0.8), with: c(i % 3 == 0 ? 0xC99A3B : 0xE6BE5C)) } }
         }
     }
