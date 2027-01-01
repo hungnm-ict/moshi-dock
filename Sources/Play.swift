@@ -27,7 +27,10 @@ extension Pets {
     func play(_ id: String, _ kind: PlayKind = .ball, user: Bool = true) {
         guard let a = actor(id), a.act != .held else { return }
         endGame(cheer: false)
-        if user { care(id, joy: 32, rest: -7, bond: 3); a.cared = true }
+        if user {
+            care(id, joy: 32, rest: -7, bond: 3); a.cared = true
+            var h = home; h.did(.play); if let job = Job.Kind(rawValue: kind.rawValue) { h.did(job) }; home = h
+        }
         if Motion.reduced { set(a, .happy, 2); return }
         let k = size, d: Double = a.x > (lo + hi) / 2 ? -1 : 1
         var g = Game(kind: kind, lead: id, user: user, left: 14)
@@ -45,6 +48,7 @@ extension Pets {
     private func toss(_ g: inout Game, _ d: Double, _ k: Double) { g.stage = 0; g.x = g.home; g.y = 40 * k; g.vx = d * .random(in: 190...330) * k; g.vy = .random(in: 150...210) * k; g.wait = 0 }
     func endGame(cheer: Bool = true) {
         guard let g = game else { return }; game = nil
+        if cheer, g.user { home.earn(2) }
         for a in actors where a.act == .play { a.sinkTo = 0; if cheer { set(a, g.user ? .happy : .sit, g.user ? 1.9 : 3) } else { a.cared = false; set(a, .idle, 0.6) } }
     }
 

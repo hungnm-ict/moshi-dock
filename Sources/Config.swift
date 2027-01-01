@@ -99,6 +99,7 @@ struct Config: Codable {
     var petSize = 1.0
     var petsHidden = false
     var addedPet = false
+    var home = PetHome()
 }
 
 @Observable final class Store {

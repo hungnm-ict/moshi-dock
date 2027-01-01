@@ -98,9 +98,14 @@ struct LookTab: Seen {
                 LabeledContent(tr("Cỡ biểu tượng", "Icon size")) { HStack { Slider(value: $s.config.iconSize, in: 32...72); Text("\(Int(s.config.iconSize)) pt").monospacedDigit().frame(width: 48, alignment: .trailing) } }.mark("iconSize")
                 Toggle(tr("Phóng to khi rê chuột", "Magnify on hover"), isOn: $s.config.magnifyOn).mark("magnify")
                 if s.config.magnifyOn { LabeledContent(tr("Mức phóng to", "Magnification")) { HStack { Slider(value: $s.config.magnify, in: 1.1...2); Text("\(Int(s.config.magnify * 100))%").monospacedDigit().frame(width: 48, alignment: .trailing) } } }
-                Toggle(tr("Hiện thú nuôi trên dock", "Show pets on the dock"), isOn: Binding(get: { !Pets.shared.hidden }, set: { Pets.shared.hidden = !$0 })).mark("pets")
                 Toggle(tr("Hiện tên khi rê chuột", "Show names on hover"), isOn: $s.config.showLabels).mark("labels")
             } footer: { Text(tr("Nếu dock dài hơn màn hình, Moshi Dock tự thu nhỏ biểu tượng cho vừa.", "If the dock is wider than the screen, Moshi Dock shrinks the icons to fit.")) }
+            Section(tr("Thú nuôi", "Pets")) {
+                Toggle(tr("Hiện thú nuôi trên dock", "Show pets on the dock"), isOn: Binding(get: { !Pets.shared.hidden }, set: { Pets.shared.hidden = !$0 })).mark("pets")
+                Picker(tr("Mức quậy", "Liveliness"), selection: $s.config.home.pace) { ForEach(PetPace.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).mark("petPace")
+                LabeledContent(tr("Cỡ thú", "Pet size")) { HStack { Slider(value: $s.config.petSize, in: 0.7...1.5); Text("\(Int(s.config.petSize * 100))%").monospacedDigit().frame(width: 48, alignment: .trailing) } }.mark("petSize")
+                VStack(alignment: .leading, spacing: 8) { Text(tr("Nét vẽ", "Art style")); StylePicker(kind: Pets.shared.current?.kind ?? .tabby, columns: 6, size: 52) }.mark("petStyle")
+            }
             ForEach(ThemeGroup.allCases) { g in Section(g.title) { ThemeGrid(ids: g.ids).padding(.vertical, 6) } }
         }
     }

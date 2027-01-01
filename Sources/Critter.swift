@@ -72,11 +72,11 @@ func joint(_ a: P, _ b: P, _ l1: Double, _ l2: Double, _ side: Double) -> P {
 }
 
 enum PetKind: String, Codable, CaseIterable, Identifiable {
-    case tabby, calico, corgi, phuquoc, fox, rabbit, capy, duck
+    case tabby, calico, corgi, phuquoc, fox, rabbit, capy, duck, octo, cloud, buffalo
     var id: String { rawValue }
-    var title: String { switch self { case .tabby: tr("Mèo mướp", "Tabby cat"); case .calico: tr("Mèo tam thể", "Calico cat"); case .corgi: "Corgi"; case .phuquoc: tr("Chó Phú Quốc", "Phu Quoc dog"); case .fox: tr("Cáo đỏ", "Red fox"); case .rabbit: tr("Thỏ nâu", "Brown rabbit"); case .capy: "Capybara"; case .duck: tr("Vịt cổ xanh", "Mallard") } }
-    var defaultName: String { switch self { case .tabby: "Mướp"; case .calico: "Vện"; case .corgi: "Bánh Mì"; case .phuquoc: "Mực"; case .fox: "Lửa"; case .rabbit: "Cà Rốt"; case .capy: "Bưởi"; case .duck: "Cạc" } }
-    var food: String { switch self { case .tabby, .calico: tr("cá khô", "dried fish"); case .corgi, .phuquoc: tr("khúc xương", "bone"); case .fox: tr("quả mọng", "berries"); case .rabbit: tr("cà rốt", "carrot"); case .capy: tr("dưa hấu", "watermelon"); case .duck: tr("hạt thóc", "grain") } }
+    var title: String { switch self { case .octo: tr("Bạch tuộc", "Octopus"); case .cloud: tr("Cừu mây", "Cloud sheep"); case .buffalo: tr("Trâu con", "Buffalo calf"); case .tabby: tr("Mèo mướp", "Tabby cat"); case .calico: tr("Mèo tam thể", "Calico cat"); case .corgi: "Corgi"; case .phuquoc: tr("Chó Phú Quốc", "Phu Quoc dog"); case .fox: tr("Cáo đỏ", "Red fox"); case .rabbit: tr("Thỏ nâu", "Brown rabbit"); case .capy: "Capybara"; case .duck: tr("Vịt cổ xanh", "Mallard") } }
+    var defaultName: String { switch self { case .octo: "Moshi"; case .cloud: "Mây"; case .buffalo: "Nghé"; case .tabby: "Mướp"; case .calico: "Vện"; case .corgi: "Bánh Mì"; case .phuquoc: "Mực"; case .fox: "Lửa"; case .rabbit: "Cà Rốt"; case .capy: "Bưởi"; case .duck: "Cạc" } }
+    var food: String { switch self { case .octo: tr("tôm", "shrimp"); case .cloud: tr("kẹo bông", "cotton candy"); case .buffalo: tr("cỏ non", "fresh grass"); case .tabby, .calico: tr("cá khô", "dried fish"); case .corgi, .phuquoc: tr("khúc xương", "bone"); case .fox: tr("quả mọng", "berries"); case .rabbit: tr("cà rốt", "carrot"); case .capy: tr("dưa hấu", "watermelon"); case .duck: tr("hạt thóc", "grain") } }
     var cat: Bool { self == .tabby || self == .calico }
     var dog: Bool { self == .corgi || self == .phuquoc }
 }
@@ -89,7 +89,7 @@ struct Breed {
     var ground: Double { front.y + leg }
 
     static let all: [PetKind: Breed] = [
-        .tabby: Breed(), .calico: Breed(),
+        .tabby: Breed(), .calico: Breed(), .octo: Breed(step: 8, speed: 20, size: 0.9), .cloud: Breed(step: 8, speed: 18, size: 0.95), .buffalo: Breed(step: 9, speed: 20, size: 1.04),
         .fox: Breed(step: 11, speed: 28, tail: pt(23.4, 17.4)),
         .corgi: Breed(L: 34, step: 7, speed: 24, size: 1.0, reach: 28, neck: pt(9.6, 12.6), big: 1.2, front: pt(9.7, 20), hind: pt(24.7, 20.4), leg: 5.6, belly: 22.4, tail: pt(25.6, 14.6), eye: pt(7.4, 9.5), er: pt(0.8, 1.2), blush: pt(8.6, 11.9), mouth: pt(4.2, 12.6)),
         .phuquoc: Breed(L: 34, step: 12, speed: 32, size: 0.98, reach: 28, neck: pt(9.6, 12.6), big: 1.12, front: pt(9.7, 20), hind: pt(24.9, 20.4), leg: 9, belly: 22.6, tail: pt(25.8, 12.8), eye: pt(7.4, 9.5), er: pt(0.8, 1.2), blush: pt(8.8, 12), mouth: pt(4.2, 12.6)),

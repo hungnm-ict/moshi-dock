@@ -43,7 +43,7 @@ fi
 cp $OUT/AppIcon.icns "$APP/Contents/Resources/"
 cp -R Assets/en.lproj "$APP/Contents/Resources/"
 cp Assets/shortcut/nhap-ghi-am.shortcut "$APP/Contents/Resources/"
-cp -R Assets/pets Assets/cast "$APP/Contents/Resources/"
+cp -R Assets/pets Assets/cast Assets/sprites Assets/things "$APP/Contents/Resources/"
 cp Assets/fluent/LICENSE.txt "$APP/Contents/Resources/pets/LICENSE-fluent-emoji.txt"
 xattr -cr "$APP"
 ID=${SIGN_ID:-$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')}

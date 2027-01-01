@@ -79,7 +79,7 @@ enum SceneSheet {
         if let c = Snap(v, 1).cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
     @MainActor static func panel(_ path: String) {
-        let v = HStack(alignment: .top, spacing: 20) { PetPanel().padding(18).background(Color(hex: 0xF4F6F7), in: RoundedRectangle(cornerRadius: 22)); PetPanel(adopting: true).padding(18).background(Color(hex: 0x26282C), in: RoundedRectangle(cornerRadius: 22)).environment(\.colorScheme, .dark) }.padding(14).background(Color(hex: 0x7896AA))
+        let v = HStack(alignment: .top, spacing: 20) { PetPanel().padding(18).background(Color(hex: 0xF4F6F7), in: RoundedRectangle(cornerRadius: 22)); PetPanel(tab: .book).padding(18).background(Color(hex: 0x26282C), in: RoundedRectangle(cornerRadius: 22)).environment(\.colorScheme, .dark) }.padding(14).background(Color(hex: 0x7896AA))
         let r = Snap(v, 2); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
     @MainActor static func swatches(_ path: String) {

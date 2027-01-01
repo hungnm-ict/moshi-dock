@@ -51,6 +51,7 @@ struct PetsView: Seen {
     var seen: some View {
         let p = Pets.shared, n = state.frame, k = state.k
         ZStack(alignment: .topLeading) {
+            if let egg = p.home.egg { let e = 30 * k * Store.shared.config.petSize; EggPortrait(egg: egg, size: e).offset(x: p.nest(state) - e / 2, y: DockController.windowH - p.ground(state) - e * 0.97) }
             ForEach(p.actors) { a in
                 let z = p.scale(a, k), x = n >= 0 ? a.x - 100 * z : 0, y = DockController.windowH - a.ground - a.y - 104 * z
                 PetSprite(pet: a, state: state).opacity(state.aloft == a.id ? 0 : 1).offset(x: x, y: y)
@@ -279,7 +280,7 @@ struct WidgetTile: Seen {
         case .pet:
             let p = Pets.shared, d = p.current
             if p.list.count > 1 { family(p.list.count == 2 ? 40 : 34, p.list.count == 2 ? -2 : -9) } else { HStack(spacing: 3 * k) {
-                if let d { PetPortrait(kind: d.kind, pose: p.mood[d.id] == tr("Đang ngủ", "Sleeping") ? .sleep : .sit, young: 1 - d.growth, size: 42 * k).frame(width: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 20 * k)).frame(width: 40 * k) }
+                if let d { PetPortrait(d, size: 42 * k).frame(width: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 20 * k)).frame(width: 40 * k) }
                 VStack(alignment: .leading, spacing: 1 * k) { Text(d?.name ?? tr("Thú nuôi", "Pet")).font(f(12.5, .semibold)); Text(d.map { p.mood[$0.id] ?? "" } ?? tr("Nhận nuôi", "Adopt")).font(f(11)).foregroundStyle(look.sub) }.frame(maxWidth: .infinity, alignment: .leading).minimumScaleFactor(0.7)
             }.padding(.horizontal, 5 * k) }
         case .clipboard:

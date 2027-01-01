@@ -202,13 +202,13 @@ extension WidgetTile {
             }.padding(.leading, 9 * k).padding(.trailing, 7 * k)
         case (.pet, 1):
             let p = Pets.shared
-            if p.list.count > 1 { family(p.list.count == 2 ? 28 : 21, p.list.count == 2 ? -20 : -12) } else if let d = p.current { PetPortrait(kind: d.kind, pose: p.mood[d.id] == tr("Đang ngủ", "Sleeping") ? .sleep : .sit, young: 1 - d.growth, size: 40 * k).frame(width: 48 * k, height: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 22 * k)) }
+            if p.list.count > 1 { family(p.list.count == 2 ? 28 : 21, p.list.count == 2 ? -20 : -12) } else if let d = p.current { PetPortrait(d, size: 40 * k).frame(width: 48 * k, height: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 22 * k)) }
         case (.pet, 3):
             let p = Pets.shared, d = p.current
             if p.list.count > 1 {
                 HStack(spacing: 6 * k) { family(p.list.count == 2 ? 38 : 30, p.list.count == 2 ? -8 : -12).fixedSize(); two(p.list.map(\.name).joined(separator: ", "), p.gist).frame(maxWidth: .infinity, alignment: .leading) }.padding(.leading, 2 * k).padding(.trailing, 7 * k)
             } else { HStack(spacing: 6 * k) {
-                if let d { PetPortrait(kind: d.kind, pose: p.mood[d.id] == tr("Đang ngủ", "Sleeping") ? .sleep : .sit, young: 1 - d.growth, size: 44 * k).frame(width: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 20 * k)).frame(width: 40 * k) }
+                if let d { PetPortrait(d, size: 44 * k).frame(width: 46 * k) } else { Image(systemName: "pawprint.fill").font(.system(size: 20 * k)).frame(width: 40 * k) }
                 two(d?.name ?? tr("Thú nuôi", "Pet"), d.map { p.mood[$0.id] ?? "" } ?? tr("Nhận nuôi", "Adopt")).frame(maxWidth: .infinity, alignment: .leading)
                 if let d { VStack(alignment: .leading, spacing: 5 * k) { meter("fork.knife", d.food); meter("heart.fill", d.joy) }.frame(width: 52 * k) }
             }.padding(.leading, 5 * k).padding(.trailing, 9 * k) }
@@ -222,7 +222,7 @@ extension WidgetTile {
     }
     func family(_ size: Double, _ gap: Double) -> some View {
         let p = Pets.shared
-        return HStack(spacing: gap * k) { ForEach(p.list) { d in PetPortrait(kind: d.kind, pose: p.mood[d.id] == tr("Đang ngủ", "Sleeping") ? .sleep : .sit, young: 1 - d.growth, size: size * k).accessibilityLabel(d.name) } }
+        return HStack(spacing: gap * k) { ForEach(p.list) { d in PetPortrait(d, size: size * k * (p.list.count > 3 ? 0.78 : 1)).accessibilityLabel(d.name) } }
     }
     private func meter(_ i: String, _ v: Double) -> some View {
         HStack(spacing: 4 * k) { Image(systemName: i).font(.system(size: 9 * k)).foregroundStyle(look.sub).frame(width: 11 * k)

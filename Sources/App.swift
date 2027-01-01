@@ -104,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             for dock in self.docks where dock.overview != isOpen { dock.overview = isOpen }
         }
         every(3) { if self.uses(.system) { SystemStats.shared.tick() } }
+        PetMind.shared.start(); every(2) { PetMind.shared.tick() }
         every(2) { if self.uses(.music), !self.fakeMouse || ProcessInfo.processInfo.environment["DOCK_MEDIA"] == "nghe" { let a = CACurrentMediaTime(); Music.shared.listen(); if ProcessInfo.processInfo.environment["DOCK_LOG"] != nil { print("NGHE", String(format: "%.2f ms", (CACurrentMediaTime() - a) * 1000), Music.shared.title, Music.shared.playing, Music.shared.source?.name ?? ""); fflush(stdout) } } }
         every(1.5) { if self.uses(.clipboard) { Clipboard.shared.tick() } }
         every(30) { [weak self] in Skies.shared.tick(); self?.refreshWidgets(); Trash.shared.tick(); Agenda.shared.reload(); self?.docks.forEach { $0.minuteTick() } }
@@ -179,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func watchTab() { withObservationTracking { _ = nav.tab } onChange: { [weak self] in DispatchQueue.main.async { self?.docks.forEach { $0.sync() }; self?.watchTab() } } }
     private var purge: DispatchWorkItem?
     /// Bỏ ảnh vẽ sẵn của theme và cỡ cũ. Đợi một nhịp để lúc kéo thanh cỡ không phải vẽ lại liên tục.
-    func purgeSoon() { purge?.cancel(); let w = DispatchWorkItem { Art.purge(); Stage.purge(); Backdrop.purge(); PetArt.purge(); malloc_zone_pressure_relief(nil, 0) }; purge = w; DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w) }
+    func purgeSoon() { purge?.cancel(); let w = DispatchWorkItem { Art.purge(); Stage.purge(); Backdrop.purge(); PetArt.purge(); Sprites.purge(); malloc_zone_pressure_relief(nil, 0) }; purge = w; DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w) }
     func syncDocks() { docks.forEach { $0.sync() }; if Arranger.shared.editing { refreshWidgets() } }
     var tileScale: Double { (docks.first?.state.k ?? 1) * Store.shared.config.iconSize / 46 }
     /// Dock nằm dưới con trỏ, nới thêm một khoảng phía trên cho dễ thả.
@@ -533,7 +534,7 @@ check("cho ăn thì dock chờ, ăn xong thì thôi", !p.busy)
         run(2); let di = watch(60 * 240); check("bốn phút đi lại: không giật, không lơ lửng, không ra khỏi dock", di.ok)
         var dong = 0; for _ in 0..<60 * 120 { run(1); let q = p.actors.filter { [.sit, .lie, .idle, .sleep].contains($0.act) }; for i in q.indices { for j in q.indices where j > i && abs(q[i].x - q[j].x) < 24 { dong += 1 } } }; check("hiếm khi đứng chồng lên nhau (\(dong * 100 / 7200)% thời gian)", dong < 1100)
         for q in PlayKind.menu { p.play(p.list[0].id, q); let w = watch(2400) { p.game == nil }; _ = watch(200); check("cả đàn chơi \(q.title)", w.ok && w.frames < 2000) }
-        let id = p.list[2].id; p.release(id); check("trả về nhà", p.list.count == 2 && p.actor(id) == nil)
+        let id = p.list[2].id; p.sendHome(id); check("cho nghỉ ở nhà", p.list.count == 2 && p.actor(id) == nil && p.home.resting.count == 1)
         var d = p.list[0]; for _ in 0..<500 { d.pass(3600, asleep: false) }; check("bỏ bê lâu vẫn sống", d.food >= 5 && d.joy >= 5 && d.rest >= 5)
         p.hidden = true; check("ẩn thú", p.hit(CGPoint(x: a.x, y: a.ground + 12), st.k) == nil && c.petMenu(a).items.contains { $0.title == "Ẩn thú" } && p.mood[p.list[0].id] == "Đang ẩn")
         p.hidden = false; run(5); check("hiện lại", p.actors.allSatisfy { $0.placed && p.hit(CGPoint(x: $0.x, y: $0.ground + 12), st.k) != nil })
