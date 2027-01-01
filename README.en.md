@@ -4,7 +4,7 @@
 
 # Moshi Dock
 
-A replacement Dock for the Mac, with 62 themes, 11 widgets and 8 pets.
+A replacement Dock for the Mac, with 62 themes, 11 widgets and a family of virtual pets living on the dock.
 
 [Tiếng Việt](README.md) · **English**
 
@@ -15,6 +15,18 @@ A replacement Dock for the Mac, with 62 themes, 11 widgets and 8 pets.
 </div>
 
 This project is based on [Dock Studio](https://github.com/kiichingo/dock-studio) 1.2.1 by **kiichingo**. The moving scenes were rewritten to be lighter, many new ones were added, and the look was tuned to personal taste. The bugs fixed upstream up to 1.2.4 are fixed here too.
+
+## Virtual pets
+
+Six kinds: tabby cat, calico cat, corgi, octopus, cloud sheep and buffalo calf. They hatch from eggs and grow over the days you use your Mac.
+
+<img src="docs/thu.jpg" alt="The three pet panels: Home, Closet and Pet book" width="100%">
+
+- **They notice what you do:** type and a pet opens its laptop beside you, play music and it puts on headphones, rain brings out an umbrella, a low battery gets you a nudge. Sit too long and it offers you tea.
+- **Home, closet and coins:** three small things to do each day earn coins for 12 outfits and 6 pieces of decor. Coins exist only in the game and have nothing to do with real money.
+- **Trips:** when the Mac sleeps for long, a pet travels and comes back with a postcard and a souvenir.
+- **Six art styles:** sticker, paper cut, pencil, ink, riso and pixel.
+- **Never in the way:** no notifications, no sound, and no pet dies of neglect. A Quiet level keeps them resting, and one button hides them all.
 
 ## Places
 
@@ -44,7 +56,6 @@ For when you want a dock and no scene.
 
 - **11 widgets:** music, calendar, clock, weather, system, focus, clipboard, voice, screenshot and recording, pets, AI limits. The calendar and clock show the Vietnamese lunar date.
 - **Spaces:** each space has its own apps and widgets, and you switch with a shortcut.
-- **8 pets:** tabby cat, calico cat, corgi, Phu Quoc dog, fox, rabbit, capybara and duck. You can feed them, play with them and pick them up.
 - **Light:** scenes run on Core Animation, so the app does not redraw every frame. Motion can be turned off.
 - **Stays out of the way:** keep the scene above the dock, let it lower when a window is behind it, or show only the bar.
 - **Two languages:** Vietnamese and English, switched in Settings.
@@ -81,5 +92,6 @@ The AI limits widget asks through the `claude` and `codex` tools already on your
 ## Credits and rights
 
 - The original app is [Dock Studio](https://github.com/kiichingo/dock-studio) by kiichingo. Its repository states no licence, so rights to the original code stay with its author. This version is kept as a GitHub fork.
-- The pets and some characters come from Microsoft's [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), under the MIT licence, see [LICENSE.txt](Assets/fluent/LICENSE.txt).
+- The six new pets were drawn with AI, then cut out and adjusted. Outfits, food and decor are original drawings.
+- The silhouettes of pets still to come and some characters come from Microsoft's [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), under the MIT licence, see [LICENSE.txt](Assets/fluent/LICENSE.txt).
 - The game themes are original drawings inspired by the games and use none of their files. Game names belong to their owners, and this project is not affiliated with them.

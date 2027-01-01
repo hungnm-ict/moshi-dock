@@ -145,6 +145,7 @@ extension Pets {
         for d in list + h.resting where !h.met.contains(d.kind.rawValue) { h.met.append(d.kind.rawValue) }
         if isNew, h.egg == nil, let first = ([.octo] + PetKind.drawn).first(where: { !h.met.contains($0.rawValue) }) { h.egg = Egg(kind: first, left: 1200) }
         home = h
+        if isNew, list.contains(where: { $0.kind.isDrawn }) { for d in list where !d.kind.isDrawn { sendHome(d.id) } }
     }
 
     func nest(_ s: DockState) -> Double { let wide = s.restW > 0 ? s.restW : s.total, from = s.restW > 0 ? s.rest0 : s.x0; return from + wide - 30 * s.k }

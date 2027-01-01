@@ -265,12 +265,13 @@ extension PetKind { var fetches: Bool { cat || dog || self == .fox || self == .o
         if pace == .quiet { set(a, [.sit, .lie, .idle].randomElement()!, .random(in: 14...40)); return }
         if Double.random(in: 0...1) < (pace == .lively ? 0.2 : 0.09), visit(a) { return }
         if inside, Double.random(in: 0...1) < 0.2, abs(mouse.x - a.x) > 120 { a.goal = (mouse.x + (a.x < mouse.x ? -60 : 60)).clamped(lo, hi); set(a, .run, 9); return }
-        switch Double.random(in: 0...(pace == .lively ? 0.8 : 1)) {
+        let isLively = pace == .lively, stay = isLively ? 1.0 : 2.2
+        switch Double.random(in: isLively ? 0...0.8 : 0.16...1) {
         case ..<0.36: let q = (a.x + Double.random(in: 90...360) * (Bool.random() ? 1 : -1)).clamped(lo + 4, hi - 4); a.goal = abs(q - a.x) > 60 ? q : spot(a); set(a, .walk, 20)
         case ..<0.42: a.goal = spot(a); set(a, .run, 9)
         case ..<0.46 where game == nil && !Motion.reduced && s.reveal > 0.99: play(a.id, actors.count > 1 && Bool.random() ? .tag : .butterfly, user: false)      // tự chơi, không giữ dock
-        case ..<0.7: set(a, .sit, .random(in: 4...10))
-        case ..<0.82: set(a, .lie, .random(in: 6...14))
+        case ..<0.7: set(a, .sit, .random(in: 4...10) * stay)
+        case ..<0.82: set(a, .lie, .random(in: 6...14) * stay)
         case ..<0.86 where rest < 70: set(a, .sleep, 60)
         default: set(a, .idle, .random(in: 1.5...4)) }
     }

@@ -101,11 +101,13 @@ struct PetPanel: Seen {
         HStack(alignment: .firstTextBaseline) { Text(d.name).font(.system(size: 17, weight: .bold)); Spacer(); Coins(count: p.home.coins) }
         Segments(items: ClosetPart.allCases, title: \.title, pick: $part, isSmall: true)
         switch part {
+        case .wear where !d.kind.isDrawn: waiting(d)
         case .wear: shelf(Closet.wears, p, d, isOn: { d.wear.contains($0.id) }, on: tr("Đang đeo", "Wearing"), run: { p.dress(d.id, $0) }) { item in PetPortrait(kind: d.kind, wear: [item.id], size: 54).frame(width: 66) }
         case .decor: shelf(Closet.decor, p, d, isOn: { p.home.decor.contains($0.id) }, on: tr("Đang bày", "On show"), run: { p.place($0) }) { item in ThingIcon(name: "decor-\(item.id)", size: 50).frame(width: 66, height: 54) }
         case .style: StylePicker(kind: d.kind)
         }
     }
+    private func waiting(_ d: PetData) -> some View { Text(tr("\(d.name) đang chờ nét vẽ mới. Có hình mới là thay đồ được.", "\(d.name) is waiting for its new look, then it can dress up.")).font(.system(size: 12.5)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
     private func shelf<V: View>(_ items: [Closet.Item], _ p: Pets, _ d: PetData, isOn: @escaping (Closet.Item) -> Bool, on: String, run: @escaping (Closet.Item) -> Void, @ViewBuilder picture: @escaping (Closet.Item) -> V) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(70), spacing: 8), count: 4), spacing: 8) { ForEach(items) { item in
             let isActive = isOn(item), owned = p.owns(item.id), isPoor = !owned && p.home.coins < item.price
@@ -144,6 +146,7 @@ struct PetPanel: Seen {
                 VStack(alignment: .leading, spacing: 1) { Text(d.name).font(.system(size: 13.5, weight: .semibold)); Text("\(k.title), \(about(d))").font(.system(size: 12)).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8) }; Spacer(minLength: 4)
                 if isOut { small(tr("Cho nghỉ", "Rest"), false) { p.sendHome(d.id) } } else { small(tr("Lên dock", "To the dock"), p.list.count >= 3) { p.callUp(d.id) }.help(p.list.count >= 3 ? tr("Dock có tối đa ba con, cho một con nghỉ trước đã.", "The dock holds three, let one rest first.") : "") }
             }
+            if !k.isDrawn { waiting(d).padding(.top, -8) }
             if !isOut, p.list.count >= 3 { Text(tr("Dock có tối đa ba con, cho một con nghỉ trước đã.", "The dock holds three, let one rest first.")).font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.top, -8) }
         }
         if !h.keeps.isEmpty {
