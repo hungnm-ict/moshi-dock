@@ -30,6 +30,7 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
     var reveal = 1.0
     var hovered: String?
     var peeking: String?
+    var bare: String?
     var dropOn: String?
     var drag: (path: String, at: CGPoint, off: Bool)?
     var bounce: [String: Double] = [:]

@@ -1,9 +1,11 @@
 import AppKit
+import OSLog
 import SwiftUI
 
 final class Peek {
     static let shared = Peek()
     static let music = "w:music"
+    static let log = Logger(subsystem: "net.hungnm.moshidock", category: "peek")
     private weak var owner: DockController?
     private var panel: KeyPanel?
     private var slot = ""
@@ -24,6 +26,7 @@ final class Peek {
     }
 
     func hover(_ c: DockController, _ id: String?) {
+        if c.state.bare != nil { c.state.bare = nil }
         if c.state.dropOn != nil || Carry.shared.isOn || isHeld { return }
         guard let id, Self.serves(id) else {
             if owner === c, !(panel != nil && isPanes && id == nil) { hide() }
@@ -33,14 +36,18 @@ final class Peek {
         if owner !== c { hide(now: true); turn = mine }
         owner = c
         if panel != nil, slot == id { return }
-        let isSwitch = panel != nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + (isSwitch ? 0.12 : 0.32)) { [weak self, weak c] in
+        let isSwitch = panel != nil, isApp = id.hasPrefix("a:"), start = CACurrentMediaTime(), rest = isSwitch ? 0.06 : isApp ? 0.14 : 0.24
+        DispatchQueue.main.asyncAfter(deadline: .now() + (isApp ? isSwitch ? 0.02 : 0.05 : rest)) { [weak self, weak c] in
             guard let self, let c, self.ready(c, id, mine) else { return }
-            guard id.hasPrefix("a:") else { self.show(c, id); return }
-            Panes.shared.load(String(id.dropFirst(2))) { [weak self, weak c] set in
-                guard let self, let c, self.ready(c, id, mine) else { return }
-                guard !set.list.isEmpty else { self.hide(); return }
-                Panes.shared.take(set); self.show(c, id)
+            guard isApp else { self.show(c, id); return }
+            Panes.shared.load(String(id.dropFirst(2))) { [weak self] set in
+                let read = CACurrentMediaTime()
+                DispatchQueue.main.asyncAfter(deadline: .now() + max(0, start + rest - read)) { [weak self, weak c] in
+                    guard let self, let c, self.ready(c, id, mine) else { return }
+                    guard !set.list.isEmpty else { self.hide(); c.state.bare = id; return }
+                    Panes.shared.take(set); self.show(c, id)
+                    Self.log.notice("card \(Int((CACurrentMediaTime() - start) * 1000)) ms, list \(Int((read - start) * 1000)) ms, windows \(set.list.count)")
+                }
             }
         }
     }
@@ -74,7 +81,7 @@ final class Peek {
         p.orderFrontRegardless(); old?.orderOut(nil); old?.close()
         if !isCalm {
             NSAnimationContext.runAnimationGroup { a in
-                a.duration = 0.18; a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                a.duration = 0.12; a.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 p.animator().alphaValue = 1; p.animator().setFrameOrigin(goal.origin)
             }
         }

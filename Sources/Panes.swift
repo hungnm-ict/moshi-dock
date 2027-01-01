@@ -23,7 +23,7 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
     @ObservationIgnored var over: Pane?
     @ObservationIgnored private var isTurning = false
     @ObservationIgnored private var kept: [(id: CGWindowID, image: NSImage)] = []
-    static let queue = DispatchQueue(label: "moshidock.glass")
+    static let queue = DispatchQueue(label: "moshidock.glass", qos: .userInteractive)
     private static var pairs: [Pair] = []
 
     private typealias WindowID = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> Int32
@@ -38,11 +38,15 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
     private static let homes = find("CGSCopySpacesForWindows", Homes.self)
     private static let serial = find("GetProcessForPID", Serial.self)
     private static let front = find("_SLPSSetFrontProcessWithOptions", Front.self)
+    private typealias Token = @convention(c) (CFData) -> Unmanaged<AXUIElement>?
+    private typealias Grab = @convention(c) (Int32, UnsafePointer<CGWindowID>, UInt32, UInt32) -> Unmanaged<CFArray>?
+    private static let token = find("_AXUIElementCreateWithRemoteToken", Token.self)
+    private static let grab = find("SLSHWCaptureWindowList", Grab.self)
 
-    static func pick(_ known: [Pane], _ glass: [Glass], app: String, isTrusted: Bool) -> [Pane] {
+    static func pick(_ known: [Pane], _ glass: [Glass], app: String, isTrusted: Bool, canName: Bool = false) -> [Pane] {
         let have = Set(known.map(\.id))
         let rest = glass.filter { g in
-            !have.contains(g.id) && g.homes > 0 && g.size.width >= 160 && g.size.height >= 130 && (!isTrusted || !g.isOn)
+            !have.contains(g.id) && g.homes > 0 && g.size.width >= 160 && g.size.height >= 130 && (!isTrusted || !g.isOn) && !(canName && g.name.isEmpty)
         }
         return (known + rest.map { Pane(id: $0.id, title: $0.name, frame: CGRect(origin: $0.at, size: $0.size)) }).map { p in
             var p = p; if p.title.isEmpty { p.title = app }; return p
@@ -60,29 +64,30 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
         guard let i = Apps.shared.info(path) else { done(PaneSet()); return }
         let name = Apps.shared.name(path), canSee = ScreenAccess.shared.granted, desks = Place.desks()
         Self.queue.async {
-            let isTrusted = AXIsProcessTrusted()
-            var set = PaneSet(path: path, pid: i.pid, list: Self.pick(Self.known(i.pid) ?? [], Self.glass([i.pid]), app: name, isTrusted: isTrusted), canSee: canSee, canMove: isTrusted)
+            let isTrusted = AXIsProcessTrusted(), known = Self.known(i.pid), glass = Self.glass([i.pid])
+            var set = PaneSet(path: path, pid: i.pid, list: Self.pick(known ?? [], glass, app: name, isTrusted: known != nil, canName: canSee), canSee: canSee, canMove: isTrusted)
             if isTrusted { set.pairs = Self.partners(i.pid, desks) }
+            Peek.log.notice("list known \(known?.count ?? -1), glass \(glass.filter { $0.homes > 0 }.count), shown \(set.list.count)")
             DispatchQueue.main.async {
-                for n in set.list.indices { set.list[n].image = self.kept.first { $0.id == set.list[n].id }?.image }
-                guard canSee, !set.list.isEmpty else { done(set); return }
-                var isSent = false
-                let send = { if !isSent { isSent = true; done(set) } }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: send)
-                let box = PaneCard.box(set.list.count)
+                done(set)
+                guard canSee, !set.list.isEmpty else { return }
+                let box = PaneCard.box(set.list.count), start = CACurrentMediaTime()
                 Task { @MainActor in
                     await Self.shoot(set.list.prefix(Self.most).map(\.id), box) { id, image in
                         self.keep(id, image)
-                        if let n = set.list.firstIndex(where: { $0.id == id }) { set.list[n].image = image }
-                        if isSent, self.now.pid == set.pid, let n = self.now.list.firstIndex(where: { $0.id == id }) { self.now.list[n].image = image }
+                        if let n = self.now.list.firstIndex(where: { $0.id == id }) { self.now.list[n].image = image }
                     }
-                    send()
+                    Peek.log.notice("pictures \(Int((CACurrentMediaTime() - start) * 1000)) ms")
                 }
             }
         }
     }
-    func take(_ set: PaneSet) { now = set; mark = nil }
-    private func keep(_ id: CGWindowID, _ image: NSImage) { kept = kept.filter { $0.id != id }.suffix(11) + [(id, image)] }
+    func take(_ set: PaneSet) {
+        var set = set
+        for n in set.list.indices { if let k = kept.first(where: { $0.id == set.list[n].id }) { set.list[n].image = k.image } }
+        now = set; mark = nil
+    }
+    private func keep(_ id: CGWindowID, _ image: NSImage) { kept = kept.filter { $0.id != id }.suffix(23) + [(id, image)] }
 
     private static func windows(_ pid: pid_t) -> [AXUIElement]? {
         guard AXIsProcessTrusted() else { return nil }
@@ -105,7 +110,22 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
         }
     }
     static func standing(_ pid: pid_t) -> Int? {
-        windows(pid).map { $0.count + pick([], glass([pid]), app: "", isTrusted: true).count }
+        windows(pid).map { $0.count + pick([], glass([pid]), app: "", isTrusted: true, canName: CGPreflightScreenCaptureAccess()).count }
+    }
+    private static func far(_ id: CGWindowID, _ pid: pid_t) -> AXUIElement? {
+        guard let token, let windowID else { return nil }
+        let end = CACurrentMediaTime() + 0.4
+        var d = Data(count: 20)
+        d.replaceSubrange(0..<4, with: withUnsafeBytes(of: pid) { Data($0) })
+        d.replaceSubrange(8..<12, with: withUnsafeBytes(of: UInt32(0x636F636F)) { Data($0) })
+        for n in UInt64(0)..<3000 {
+            guard CACurrentMediaTime() < end else { return nil }
+            d.replaceSubrange(12..<20, with: withUnsafeBytes(of: n) { Data($0) })
+            var at: CGWindowID = 0
+            guard let el = token(d as CFData)?.takeRetainedValue(), windowID(el, &at) == 0, at == id, (Apps.ax(el, kAXRoleAttribute) as String?) == kAXWindowRole else { continue }
+            return el
+        }
+        return nil
     }
     private static func glass(_ pids: Set<pid_t>) -> [Glass] {
         let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -118,14 +138,27 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
     }
 
     @MainActor private static func shoot(_ ids: [CGWindowID], _ box: CGSize, _ got: @escaping @MainActor (CGWindowID, NSImage) -> Void) async {
-        guard let all = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else { return }
+        let all = (try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false))?.windows ?? []
+        var left = Set(ids)
         await withTaskGroup(of: (CGWindowID, CGImage?).self) { g in
-            for w in all.windows where ids.contains(w.windowID) && w.frame.width > 1 && w.frame.height > 1 {
+            for w in all where ids.contains(w.windowID) && w.frame.width > 1 && w.frame.height > 1 {
                 let c = plan(w, min(box.width * 2 / w.frame.width, box.height * 2 / w.frame.height, 2))
                 g.addTask { (w.windowID, try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w), configuration: c)) }
             }
-            for await (id, image) in g { if let image, !isBlank(image) { got(id, NSImage(cgImage: image, size: NSSize(width: Double(image.width) / 2, height: Double(image.height) / 2))) } }
+            for await (id, image) in g { if let image, !isBlank(image) { left.remove(id); got(id, NSImage(cgImage: image, size: NSSize(width: Double(image.width) / 2, height: Double(image.height) / 2))) } }
         }
+        for id in ids where left.contains(id) {
+            let image = await Task.detached { copy(id, box) }.value
+            Peek.log.notice("second try, listed \(all.contains { $0.windowID == id }), got \(image != nil)")
+            if let image { got(id, image) }
+        }
+    }
+    private static func copy(_ id: CGWindowID, _ box: CGSize) -> NSImage? {
+        guard let conn, let grab, let all = withUnsafePointer(to: id, { grab(conn(), $0, 1, 1 << 11 | 1 << 9) })?.takeRetainedValue() as? [CGImage], let i = all.first, i.width > 1, i.height > 1, !isBlank(i) else { return nil }
+        let z = min(box.width * 2 / Double(i.width), box.height * 2 / Double(i.height), 1), size = CGSize(width: (Double(i.width) * z).rounded(), height: (Double(i.height) * z).rounded())
+        guard let c = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.interpolationQuality = .high; c.draw(i, in: CGRect(origin: .zero, size: size))
+        return c.makeImage().map { NSImage(cgImage: $0, size: NSSize(width: size.width / 2, height: size.height / 2)) }
     }
     private static func plan(_ w: SCWindow, _ z: Double) -> SCStreamConfiguration {
         let c = SCStreamConfiguration()
@@ -205,10 +238,9 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
     func drop(_ p: Pane, _ goal: CGRect, in room: CGRect) { move(p) { _ in (goal, room) } }
 
     func close(_ p: Pane) {
-        guard let el = p.el else { return }
-        let path = now.path
+        let path = now.path, pid = now.pid
         Self.queue.async {
-            guard let b: AXUIElement = Apps.ax(el, kAXCloseButtonAttribute) else { return }
+            guard let el = p.el ?? Self.far(p.id, pid) ?? Self.reach(p.id, pid), let b: AXUIElement = Apps.ax(el, kAXCloseButtonAttribute) else { return }
             AXUIElementPerformAction(b, kAXPressAction as CFString)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 self.load(path) { set in

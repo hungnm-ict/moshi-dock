@@ -235,6 +235,7 @@ enum Script {
     @ObservationIgnored private var coverTitle = ""
     @ObservationIgnored private var artKey = ""
     @ObservationIgnored private var kept: [(of: String, image: NSImage)] = []
+    @ObservationIgnored private var met: [NowItem] = []
     @ObservationIgnored private var tab = ""
     @ObservationIgnored private var seen: Set<String> = []
     @ObservationIgnored private var ears = ("", 0)
@@ -243,8 +244,9 @@ enum Script {
     var now: Double { max(0, min(duration > 0 ? duration : .infinity, position + (playing ? Date().timeIntervalSince(stamp) * rate : 0))) }
     var hasTrack: Bool { !title.isEmpty }
 
-    func take(_ n: NowItem?) {
-        guard let n, !n.title.isEmpty else { lost(); return }
+    func take(_ item: NowItem?) {
+        guard let item, !item.title.isEmpty else { lost(); return }
+        let n = recall(item)
         isFed = true; allowed = true; tab = ""; raw = ""
         let from = Source(id: n.app), name = Player.site("https://" + n.artist).map { Player.clean(n.title, $0) } ?? n.title
         if source != from { source = from }
@@ -254,8 +256,23 @@ enum Script {
         position = n.elapsed; stamp = n.at > 0 ? Date(timeIntervalSince1970: n.at) : Date()
         if playing != n.playing { playing = n.playing }
     }
+    private func recall(_ n: NowItem) -> NowItem {
+        guard n.duration >= 60 else { return n }
+        guard n.artist.isEmpty else { met = met.filter { $0.app != n.app || abs($0.duration - n.duration) > 0.5 }.suffix(5) + [n]; return n }
+        guard let old = met.last(where: { $0.app == n.app && abs($0.duration - n.duration) <= 0.5 }) else { return n }
+        var n = n; n.title = old.title; n.artist = old.artist; n.album = old.album
+        return n
+    }
+    private func isBadge(_ image: NSImage) -> Bool {
+        guard let id = source?.id, Player.kind(id) == .chromium, let i = image.cgImage(forProposedRect: nil, context: nil, hints: nil), i.width == 256, i.height == 256 else { return false }
+        let b = NSBitmapImageRep(cgImage: i)
+        return [(2, 2), (253, 2), (2, 253), (253, 253)].allSatisfy { x, y in
+            guard let c = b.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+            return c.alphaComponent < 0.1 || min(c.redComponent, c.greenComponent, c.blueComponent) > 0.95
+        }
+    }
     func cover(_ image: NSImage, of name: String) {
-        guard isFed, name == coverTitle else { return }
+        guard isFed, name == coverTitle, !isBadge(image) else { return }
         func wide(_ i: NSImage) -> Int { i.representations.map(\.pixelsWide).max() ?? 0 }
         if let old = art, wide(old) >= wide(image) { return }
         paint(image)

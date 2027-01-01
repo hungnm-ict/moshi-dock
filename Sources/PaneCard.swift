@@ -181,7 +181,7 @@ struct PaneClose: Seen {
             Image(systemName: "xmark").font(.system(size: 9.5, weight: .bold)).foregroundStyle(over ? .white : .primary.opacity(0.7)).frame(width: 20, height: 20)
                 .background(over ? Color(hex: 0xD9453D) : .primary.opacity(0.1), in: Circle())
         }
-        .buttonStyle(.plain).onHover { over = $0 }.opacity(isShown && pane.el != nil ? 1 : 0).allowsHitTesting(isShown && pane.el != nil)
+        .buttonStyle(.plain).onHover { over = $0 }.opacity(isShown && Panes.shared.now.canMove ? 1 : 0).allowsHitTesting(isShown && Panes.shared.now.canMove)
         .help(tr("Đóng cửa sổ", "Close window")).accessibilityLabel(tr("Đóng cửa sổ", "Close window"))
     }
 }
