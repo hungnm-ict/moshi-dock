@@ -234,8 +234,10 @@ enum Script {
     var canSeek: Bool { duration > 0 && (!isFed || can.contains(NowFeed.Order.seek.rawValue)) }
     @ObservationIgnored private var coverTitle = ""
     @ObservationIgnored private var artKey = ""
-    @ObservationIgnored private var kept: [(of: String, image: NSImage)] = []
-    @ObservationIgnored private var met: [NowItem] = []
+    @ObservationIgnored private var kept: [(of: String, image: NSImage, isStill: Bool)] = []
+    @ObservationIgnored private var isStill = false
+    @ObservationIgnored private var watching: Task<Void, Never>?
+    @ObservationIgnored private var watched = ""
     @ObservationIgnored private var tab = ""
     @ObservationIgnored private var seen: Set<String> = []
     @ObservationIgnored private var ears = ("", 0)
@@ -245,23 +247,41 @@ enum Script {
     var hasTrack: Bool { !title.isEmpty }
 
     func take(_ item: NowItem?) {
-        guard let item, !item.title.isEmpty else { lost(); return }
-        let n = recall(item)
+        guard let n = item, !n.title.isEmpty else { lost(); return }
         isFed = true; allowed = true; tab = ""; raw = ""
-        let from = Source(id: n.app), name = Player.site("https://" + n.artist).map { Player.clean(n.title, $0) } ?? n.title
+        let from = Source(id: n.app), name = Player.site("https://" + n.artist).map { Player.clean(n.title, $0) } ?? (n.artist.isEmpty ? Still.name(n.title) : nil) ?? n.title
         if source != from { source = from }
         if name != title || n.artist != artist || n.album != album { setTrack(name, n.artist, n.album) }
-        if coverTitle != n.title { coverTitle = n.title; artKey = "fed"; paint(kept.first { $0.of == coverTitle + "\n" + artist }?.image) }
+        if coverTitle != n.title { coverTitle = n.title; artKey = "fed"; let old = kept.first { $0.of == coverTitle + "\n" + artist }; paint(old?.image); isStill = old?.isStill ?? false }
         duration = n.duration; can = Set(n.can); rate = n.rate > 0 ? n.rate : 1
         position = n.elapsed; stamp = n.at > 0 ? Date(timeIntervalSince1970: n.at) : Date()
         if playing != n.playing { playing = n.playing }
+        watch()
     }
-    private func recall(_ n: NowItem) -> NowItem {
-        guard n.duration >= 60 else { return n }
-        guard n.artist.isEmpty else { met = met.filter { $0.app != n.app || abs($0.duration - n.duration) > 0.5 }.suffix(5) + [n]; return n }
-        guard let old = met.last(where: { $0.app == n.app && abs($0.duration - n.duration) <= 0.5 }) else { return n }
-        var n = n; n.title = old.title; n.artist = old.artist; n.album = old.album
-        return n
+    private func watch() {
+        guard isFed, playing, art == nil, let id = source?.id, Player.chromium.contains(id) || Player.gecko.contains(id) || id == "com.apple.Safari" else { watching?.cancel(); watching = nil; return }
+        guard watching == nil || watched != coverTitle else { return }
+        watching?.cancel(); watched = coverTitle
+        let name = coverTitle
+        watching = Task { @MainActor [weak self] in
+            for wait in [4.0, 4, 6, 10, 15, 30, 60, 60, 120, 120] {
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
+                let got = await Still.take(id)
+                guard !Task.isCancelled, let self else { return }
+                Peek.log.notice("still \(got.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "none")")
+                if let got { self.still(got, of: name); return }
+            }
+        }
+    }
+    func still(_ image: NSImage, of name: String) {
+        guard isFed, name == coverTitle, art == nil else { return }
+        keep(image, isStill: true)
+    }
+    private func keep(_ image: NSImage, isStill: Bool) {
+        paint(image); self.isStill = isStill
+        let key = coverTitle + "\n" + artist
+        kept = kept.filter { $0.of != key }.suffix(5) + [(key, image, isStill)]
     }
     private func isBadge(_ image: NSImage) -> Bool {
         guard let id = source?.id, Player.kind(id) == .chromium, let i = image.cgImage(forProposedRect: nil, context: nil, hints: nil), i.width == 256, i.height == 256 else { return false }
@@ -274,17 +294,15 @@ enum Script {
     func cover(_ image: NSImage, of name: String) {
         guard isFed, name == coverTitle, !isBadge(image) else { return }
         func wide(_ i: NSImage) -> Int { i.representations.map(\.pixelsWide).max() ?? 0 }
-        if let old = art, wide(old) >= wide(image) { return }
-        paint(image)
-        let key = coverTitle + "\n" + artist
-        kept = kept.filter { $0.of != key }.suffix(5) + [(key, image)]
+        if let old = art, !isStill, wide(old) >= wide(image) { return }
+        keep(image, isStill: false); watch()
     }
     private func paint(_ image: NSImage?) {
         art = image
         let look = image.flatMap(CoverLook.init)
         mood = look?.mood; hue = look?.hue
     }
-    func lost() { guard isFed else { return }; isFed = false; can = []; rate = 1; coverTitle = ""; clear() }
+    func lost() { guard isFed else { return }; isFed = false; can = []; rate = 1; coverTitle = ""; clear(); watch() }
 
     init() {
         let c = DistributedNotificationCenter.default()
@@ -316,7 +334,7 @@ enum Script {
     func reveal() {
         guard let s = source, let app = Player.url(s.id) else { return }
         let isSafari = s.kind == .safari
-        if isFed, isSafari || s.kind == .chromium, let word = title.components(separatedBy: CharacterSet(charactersIn: "\"\\\n\r")).max(by: { $0.count < $1.count }), word.count > 3 {
+        if isFed, isSafari || s.kind == .chromium, let word = title.replacingOccurrences(of: #" \((19|20)\d\d\)$"#, with: "", options: .regularExpression).components(separatedBy: CharacterSet(charactersIn: "\"\\\n\r")).max(by: { $0.count < $1.count }), word.count > 3 {
             Script.run("""
             tell application id "\(s.id)"
               repeat with w in windows

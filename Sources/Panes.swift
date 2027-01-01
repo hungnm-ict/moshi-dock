@@ -172,6 +172,20 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
         guard let i = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: plan(w, Double(max(1, filter.pointPixelScale)))), !isBlank(i) else { return nil }
         return (NSImage(cgImage: i, size: w.frame.size), w.frame)
     }
+    static func onScreen(_ pid: pid_t) -> [CGWindowID] {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return all.compactMap { w in
+            guard w[kCGWindowOwnerPID as String] as? Int32 == pid, w[kCGWindowLayer as String] as? Int == 0, let b = w[kCGWindowBounds as String] as? NSDictionary,
+                  let f = CGRect(dictionaryRepresentation: b), f.width >= 400, f.height >= 300 else { return nil }
+            return w[kCGWindowNumber as String] as? CGWindowID
+        }
+    }
+    @MainActor static func frame(_ id: CGWindowID) async -> CGImage? {
+        let all = (try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true))?.windows ?? []
+        if let w = all.first(where: { $0.windowID == id }), w.frame.width > 1,
+           let i = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w), configuration: plan(w, min(2, 1280 / w.frame.width))), !isBlank(i) { return i }
+        return await Task.detached { copy(id, CGSize(width: 640, height: 640)) }.value?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
     static func isBlank(_ i: CGImage) -> Bool {
         var px = [UInt8](repeating: 0, count: 16 * 16 * 4)
         px.withUnsafeMutableBytes { b in

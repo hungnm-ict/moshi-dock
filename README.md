@@ -72,8 +72,8 @@ Dành cho lúc chỉ cần một thanh dock, không cần cảnh.
 ## Tính năng
 
 - **11 tiện ích:** nhạc, lịch, đồng hồ, thời tiết, hệ thống, tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, thú nuôi, hạn mức AI. Lịch và đồng hồ có ngày âm.
-- **Nhạc và phim từ app nào cũng được:** dock hỏi macOS đang phát gì, nên đổi clip, đổi trang hay đổi app đều theo kịp. Rê chuột vào để xem ảnh bìa lớn, bấm vào để tua, nhảy 10 giây và xem lời.
-- **Xem trước cửa sổ:** rê vào app đang mở để thấy mọi cửa sổ của nó, kể cả ở không gian khác, rồi mở hoặc đóng đúng cửa sổ đó. Ảnh chỉ chụp lúc rê vào, chỉ nằm trong bộ nhớ và không gửi đi đâu.
+- **Nhạc và phim từ app nào cũng được:** dock hỏi macOS đang phát gì, nên đổi clip, đổi trang hay đổi app đều theo kịp. Rê chuột vào để xem ảnh bìa lớn, bấm vào để tua, nhảy 10 giây và xem lời. Trang phim không gửi ảnh bìa thì dock lấy một khung hình của phim đang phát trong trình duyệt; ảnh đó cũng chỉ nằm trong bộ nhớ.
+- **Xem trước cửa sổ:** rê vào app đang mở để thấy mọi cửa sổ của nó, kể cả ở không gian khác, rồi mở hoặc đóng đúng cửa sổ đó. Ảnh cửa sổ chỉ chụp lúc rê vào, chỉ nằm trong bộ nhớ và không gửi đi đâu.
 - **Xếp cửa sổ ngay trên ảnh:** đưa ra giữa, nửa trái, nửa phải, phóng to, sang màn hình kia. Kéo ảnh thả ở đâu thì cửa sổ sang đó, dừng chuột trên ảnh để nhìn thử cửa sổ cỡ thật, bấm chuột giữa để đóng.
 - **Nhớ cặp cửa sổ:** hai cửa sổ từng xếp cạnh nhau thì bấm một lần là hiện lại cả hai.
 - **Thả file vào đúng cửa sổ:** kéo file tới icon, chờ thẻ hiện rồi thả vào cửa sổ muốn mở. Cuộn trên icon để lần lượt đổi cửa sổ của app.

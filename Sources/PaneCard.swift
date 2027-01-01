@@ -7,11 +7,15 @@ struct PaneCard: Seen {
     static func box(_ n: Int) -> CGSize {
         switch n { case ...1: CGSize(width: 296, height: 186); case 2: CGSize(width: 248, height: 156); case 3: CGSize(width: 212, height: 134); case 4: CGSize(width: 196, height: 124); default: CGSize(width: 172, height: 108) }
     }
+    static func fit(_ box: CGSize, _ sizes: [CGSize]) -> CGSize {
+        let tall = sizes.map { $0.width > 1 && $0.height > 1 ? $0.height * min(box.width / $0.width, box.height / $0.height) : box.height }.max() ?? box.height
+        return CGSize(width: box.width, height: min(box.height, max(84, tall.rounded(.up))))
+    }
     var lit: CGWindowID?
     var tool: Int?
     var seen: some View {
-        let set = Panes.shared.now, shown = Array(set.list.prefix(Panes.most)), n = Self.columns(shown.count), box = Self.box(shown.count), lit = lit ?? Panes.shared.mark
-        let wide = set.canSee ? Double(n) * (box.width + 18) - 2 : 300
+        let set = Panes.shared.now, shown = Array(set.list.prefix(Panes.most)), n = Self.columns(shown.count), box = Self.fit(Self.box(shown.count), shown.map(\.frame.size)), lit = lit ?? Panes.shared.mark
+        let wide = set.canSee ? Double(n) * (box.width + 14) - 2 : 300
         VStack(alignment: .leading, spacing: 2) {
             if set.canSee {
                 ForEach(Array(stride(from: 0, to: shown.count, by: n)), id: \.self) { at in
@@ -33,7 +37,7 @@ struct PaneCard: Seen {
                     Button(tr("Bật", "Turn on")) { Peek.shared.hide(now: true); if !ScreenAccess.shared.ask(nil) { ScreenAccess.shared.open() } }.controlSize(.small)
                 }.padding(.horizontal, 10).padding(.bottom, 6).frame(width: 300)
             }
-        }.padding(6)
+        }.padding(4)
     }
 }
 
@@ -64,7 +68,7 @@ struct PaneTile: Seen {
     @State private var over = false
     var seen: some View {
         let isLit = over || lit, icon = Image(nsImage: Apps.shared.icon(path)).resizable().interpolation(.high)
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 icon.frame(width: 17, height: 17)
                 Text(pane.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.tail)
@@ -89,7 +93,7 @@ struct PaneTile: Seen {
                 }
             }.frame(width: box.width, height: box.height)
         }
-        .frame(width: box.width).padding(8)
+        .frame(width: box.width).padding(6)
         .background(.primary.opacity(isLit ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         .accessibilityElement(children: .contain).modifier(PaneTouch(pane: pane, path: path, over: $over))
     }
