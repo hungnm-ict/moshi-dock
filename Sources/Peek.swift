@@ -10,7 +10,11 @@ final class Peek {
     private var turn = 0
     private var watch: Timer?
     private var away = 0
+    private var middle: Any?
+    private var asked = ""
+    var isHeld = false
     var isOpen: Bool { panel != nil }
+    func covers(_ at: NSPoint) -> Bool { panel.map { $0.frame.insetBy(dx: -4, dy: -4).contains(at) } ?? false }
     private var isPanes: Bool { slot.hasPrefix("a:") }
     func holds(_ c: DockController) -> Bool { owner === c && panel != nil && isPanes }
 
@@ -20,6 +24,7 @@ final class Peek {
     }
 
     func hover(_ c: DockController, _ id: String?) {
+        if c.state.dropOn != nil || Carry.shared.isOn || isHeld { return }
         guard let id, Self.serves(id) else {
             if owner === c, !(panel != nil && isPanes && id == nil) { hide() }
             return
@@ -36,6 +41,20 @@ final class Peek {
                 guard let self, let c, self.ready(c, id, mine) else { return }
                 guard !set.list.isEmpty else { self.hide(); return }
                 Panes.shared.take(set); self.show(c, id)
+            }
+        }
+    }
+    func offer(_ c: DockController, _ id: String?) {
+        guard id != asked else { return }
+        asked = id ?? ""
+        guard let id, id.hasPrefix("a:"), Self.serves(id), !(panel != nil && slot == id) else { return }
+        turn += 1; let mine = turn
+        DispatchQueue.main.asyncAfter(deadline: .now() + (panel == nil ? 0.6 : 0.35)) { [weak self, weak c] in
+            guard let self, let c, self.turn == mine, self.asked == id, c.state.dropOn == id else { return }
+            Panes.shared.load(String(id.dropFirst(2))) { [weak self, weak c] set in
+                guard let self, let c, self.turn == mine, self.asked == id, c.state.dropOn == id, !set.list.isEmpty else { return }
+                if self.owner !== c { self.hide(now: true) }
+                self.owner = c; Panes.shared.take(set); self.show(c, id)
             }
         }
     }
@@ -78,15 +97,22 @@ final class Peek {
         guard isPanes else { return }
         let t = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
             guard let self, let p = self.panel, let c = self.owner else { return }
-            let isIn = c.state.hovered == self.slot || Self.keeps(NSEvent.mouseLocation, card: p.frame, dock: c.dockRect)
+            let isIn = self.isHeld || Carry.shared.isOn || c.state.hovered == self.slot || c.state.dropOn == self.slot || Self.keeps(NSEvent.mouseLocation, card: p.frame, dock: c.dockRect)
             self.away = isIn ? 0 : self.away + 1
             if self.away >= 4 { self.hide() }
         }
         RunLoop.main.add(t, forMode: .common); watch = t
+        guard middle == nil else { return }
+        middle = NSEvent.addLocalMonitorForEvents(matching: .otherMouseUp) { [weak self] e in
+            guard e.buttonNumber == 2, let self, e.window === self.panel, let p = Panes.shared.over else { return e }
+            Panes.shared.close(p); return nil
+        }
     }
 
     func hide(now: Bool = false) {
         turn += 1; watch?.invalidate(); watch = nil
+        if let m = middle { NSEvent.removeMonitor(m); middle = nil }
+        Carry.shared.cancel(); Glimpse.shared.stop(); Panes.shared.over = nil
         let c = owner; owner = nil; slot = ""
         guard let p = panel else { return }
         panel = nil

@@ -8,18 +8,23 @@ struct Pane: Identifiable {
     var isResting = false
     var image: NSImage?
     var el: AXUIElement?
+    var frame = CGRect.zero
 }
 
-struct PaneSet { var path = ""; var pid: pid_t = 0; var list: [Pane] = []; var canSee = true }
+struct PaneSet { var path = ""; var pid: pid_t = 0; var list: [Pane] = []; var canSee = true; var canMove = true; var pairs: [Pair] = [] }
 
-struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bool; var homes: Int }
+struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bool; var homes: Int; var at = CGPoint.zero }
 
 @Observable final class Panes {
     static let shared = Panes()
     static let most = 15
     var now = PaneSet()
+    var mark: CGWindowID?
+    @ObservationIgnored var over: Pane?
+    @ObservationIgnored private var isTurning = false
     @ObservationIgnored private var kept: [(id: CGWindowID, image: NSImage)] = []
-    private static let queue = DispatchQueue(label: "moshidock.glass")
+    static let queue = DispatchQueue(label: "moshidock.glass")
+    private static var pairs: [Pair] = []
 
     private typealias WindowID = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> Int32
     private typealias Conn = @convention(c) () -> Int32
@@ -39,16 +44,25 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
         let rest = glass.filter { g in
             !have.contains(g.id) && g.homes > 0 && g.size.width >= 160 && g.size.height >= 130 && (!isTrusted || !g.isOn)
         }
-        return (known + rest.map { Pane(id: $0.id, title: $0.name) }).map { p in
+        return (known + rest.map { Pane(id: $0.id, title: $0.name, frame: CGRect(origin: $0.at, size: $0.size)) }).map { p in
             var p = p; if p.title.isEmpty { p.title = app }; return p
         }
+    }
+    static func next(_ ids: [CGWindowID], after now: CGWindowID?, _ step: Int, isFront: Bool) -> CGWindowID? {
+        guard !ids.isEmpty else { return nil }
+        let at = now.flatMap { ids.firstIndex(of: $0) }
+        guard isFront else { return at.map { ids[$0] } ?? ids[0] }
+        guard let at else { return ids[0] }
+        return ids.count < 2 ? nil : ids[((at + step) % ids.count + ids.count) % ids.count]
     }
 
     func load(_ path: String, _ done: @escaping (PaneSet) -> Void) {
         guard let i = Apps.shared.info(path) else { done(PaneSet()); return }
-        let name = Apps.shared.name(path), canSee = ScreenAccess.shared.granted
+        let name = Apps.shared.name(path), canSee = ScreenAccess.shared.granted, desks = Place.desks()
         Self.queue.async {
-            var set = PaneSet(path: path, pid: i.pid, list: Self.pick(Self.known(i.pid), Self.glass(i.pid), app: name, isTrusted: AXIsProcessTrusted()), canSee: canSee)
+            let isTrusted = AXIsProcessTrusted()
+            var set = PaneSet(path: path, pid: i.pid, list: Self.pick(Self.known(i.pid) ?? [], Self.glass([i.pid]), app: name, isTrusted: isTrusted), canSee: canSee, canMove: isTrusted)
+            if isTrusted { set.pairs = Self.partners(i.pid, desks) }
             DispatchQueue.main.async {
                 for n in set.list.indices { set.list[n].image = self.kept.first { $0.id == set.list[n].id }?.image }
                 guard canSee, !set.list.isEmpty else { done(set); return }
@@ -67,27 +81,39 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
             }
         }
     }
-    func take(_ set: PaneSet) { now = set }
+    func take(_ set: PaneSet) { now = set; mark = nil }
     private func keep(_ id: CGWindowID, _ image: NSImage) { kept = kept.filter { $0.id != id }.suffix(11) + [(id, image)] }
 
-    private static func known(_ pid: pid_t) -> [Pane] {
-        guard AXIsProcessTrusted(), let windowID else { return [] }
+    private static func windows(_ pid: pid_t) -> [AXUIElement]? {
+        guard AXIsProcessTrusted() else { return nil }
         let el = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(el, 0.25)
-        return ((Apps.ax(el, kAXWindowsAttribute) as [AXUIElement]?) ?? []).compactMap { w in
+        var v: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(el, kAXWindowsAttribute as CFString, &v) {
+        case .success: return v as? [AXUIElement] ?? []
+        case .noValue: return []
+        default: return nil
+        }
+    }
+    static func known(_ pid: pid_t) -> [Pane]? {
+        guard let windowID, let all = windows(pid) else { return nil }
+        return all.compactMap { w in
             var id: CGWindowID = 0
             guard windowID(w, &id) == 0, id != 0 else { return nil }
             let title: String = Apps.ax(w, kAXTitleAttribute) ?? "", role: String = Apps.ax(w, kAXSubroleAttribute) ?? ""
             guard !title.isEmpty || role == kAXStandardWindowSubrole || role == kAXDialogSubrole else { return nil }
-            return Pane(id: id, title: title, isResting: (Apps.ax(w, kAXMinimizedAttribute) as Bool?) ?? false, el: w)
+            return Pane(id: id, title: title, isResting: (Apps.ax(w, kAXMinimizedAttribute) as Bool?) ?? false, el: w, frame: Room.frame(w) ?? .zero)
         }
     }
-    private static func glass(_ pid: pid_t) -> [Glass] {
+    static func standing(_ pid: pid_t) -> Int? {
+        windows(pid).map { $0.count + pick([], glass([pid]), app: "", isTrusted: true).count }
+    }
+    private static func glass(_ pids: Set<pid_t>) -> [Glass] {
         let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return all.compactMap { w in
-            guard (w[kCGWindowOwnerPID as String] as? Int32) == pid, (w[kCGWindowLayer as String] as? Int) == 0, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.05,
+            guard let pid = w[kCGWindowOwnerPID as String] as? Int32, pids.contains(pid), (w[kCGWindowLayer as String] as? Int) == 0, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.05,
                   let id = w[kCGWindowNumber as String] as? CGWindowID, let b = w[kCGWindowBounds as String] as? NSDictionary, let f = CGRect(dictionaryRepresentation: b) else { return nil }
             let spaces = conn.flatMap { c in homes?(c(), 7, [id] as CFArray)?.takeRetainedValue() as? [Int] } ?? []
-            return Glass(id: id, name: w[kCGWindowName as String] as? String ?? "", size: f.size, isOn: w[kCGWindowIsOnscreen as String] as? Bool ?? false, homes: spaces.count)
+            return Glass(id: id, name: w[kCGWindowName as String] as? String ?? "", size: f.size, isOn: w[kCGWindowIsOnscreen as String] as? Bool ?? false, homes: spaces.count, at: f.origin)
         }
     }
 
@@ -95,12 +121,23 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
         guard let all = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else { return }
         await withTaskGroup(of: (CGWindowID, CGImage?).self) { g in
             for w in all.windows where ids.contains(w.windowID) && w.frame.width > 1 && w.frame.height > 1 {
-                let z = min(box.width * 2 / w.frame.width, box.height * 2 / w.frame.height, 2), c = SCStreamConfiguration()
-                c.width = Int(w.frame.width * z); c.height = Int(w.frame.height * z); c.showsCursor = false; c.ignoreShadowsSingleWindow = true
+                let c = plan(w, min(box.width * 2 / w.frame.width, box.height * 2 / w.frame.height, 2))
                 g.addTask { (w.windowID, try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w), configuration: c)) }
             }
             for await (id, image) in g { if let image, !isBlank(image) { got(id, NSImage(cgImage: image, size: NSSize(width: Double(image.width) / 2, height: Double(image.height) / 2))) } }
         }
+    }
+    private static func plan(_ w: SCWindow, _ z: Double) -> SCStreamConfiguration {
+        let c = SCStreamConfiguration()
+        c.width = Int(w.frame.width * z); c.height = Int(w.frame.height * z); c.showsCursor = false; c.ignoreShadowsSingleWindow = true
+        return c
+    }
+    @MainActor static func whole(_ id: CGWindowID) async -> (image: NSImage, frame: CGRect)? {
+        guard ScreenAccess.shared.granted, let all = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false),
+              let w = all.windows.first(where: { $0.windowID == id }), w.frame.width > 1, w.frame.height > 1 else { return nil }
+        let filter = SCContentFilter(desktopIndependentWindow: w)
+        guard let i = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: plan(w, Double(max(1, filter.pointPixelScale)))), !isBlank(i) else { return nil }
+        return (NSImage(cgImage: i, size: w.frame.size), w.frame)
     }
     static func isBlank(_ i: CGImage) -> Bool {
         var px = [UInt8](repeating: 0, count: 16 * 16 * 4)
@@ -111,22 +148,62 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
         return stride(from: 3, to: px.count, by: 4).allSatisfy { px[$0] < 8 }
     }
 
-    func open(_ p: Pane) {
-        let set = now; Peek.shared.hide(now: true)
+    func open(_ p: Pane, then: (() -> Void)? = nil) {
+        let pid = now.pid; Peek.shared.hide(now: true)
         Self.queue.async {
-            if let el = p.el {
-                AXUIElementSetAttributeValue(el, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-                AXUIElementSetAttributeValue(el, kAXMainAttribute as CFString, kCFBooleanTrue)
-                AXUIElementPerformAction(el, kAXRaiseAction as CFString)
-            }
-            DispatchQueue.main.async {
-                Apps.shared.app(set.path)?.bring()
-                guard p.el == nil, let serial = Self.serial, let front = Self.front else { return }
-                var n = ProcessSerialNumber()
-                if serial(set.pid, &n) == 0 { _ = front(&n, p.id, 0x200) }
-            }
+            Self.raise(p.el, p.id, pid)
+            if let then { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: then) }
         }
     }
+    func give(_ p: Pane, _ files: [URL]) {
+        let path = now.path
+        open(p) { Apps.shared.open(path, files: files) }
+    }
+    private static func raise(_ el: AXUIElement?, _ id: CGWindowID, _ pid: pid_t, alone: Bool = false) {
+        if let el {
+            AXUIElementSetAttributeValue(el, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+            AXUIElementSetAttributeValue(el, kAXMainAttribute as CFString, kCFBooleanTrue)
+            AXUIElementPerformAction(el, kAXRaiseAction as CFString)
+        }
+        DispatchQueue.main.async {
+            if !alone { NSRunningApplication(processIdentifier: pid)?.bring() }
+            guard el == nil || alone, let serial, let front else { return }
+            var n = ProcessSerialNumber()
+            if serial(pid, &n) == 0 { _ = front(&n, id, 0x200) }
+        }
+    }
+    private static func reach(_ id: CGWindowID, _ pid: pid_t) -> AXUIElement? {
+        if let el = known(pid)?.first(where: { $0.id == id })?.el { return el }
+        raise(nil, id, pid)
+        for _ in 0..<8 {
+            Thread.sleep(forTimeInterval: 0.15)
+            if let el = known(pid)?.first(where: { $0.id == id })?.el { return el }
+        }
+        return nil
+    }
+
+    private func move(_ p: Pane, _ goal: @escaping (CGRect) -> (to: CGRect, room: CGRect)?) {
+        let pid = now.pid; Peek.shared.hide(now: true)
+        Self.queue.async {
+            guard let el = p.el ?? Self.reach(p.id, pid), let f = Room.frame(el), let g = goal(f) else { return }
+            Place.put(el, g.to, in: g.room); Self.raise(el, p.id, pid)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.notice() }
+        }
+    }
+    func stand(_ p: Pane, _ s: Stand) {
+        let desks = Place.desks()
+        move(p) { f in Place.home(f, desks).map { (Place.frame(s, f, in: $0.room), $0.room) } }
+    }
+    func send(_ p: Pane, to desk: Desk? = nil) {
+        let desks = Place.desks()
+        move(p) { f in
+            guard let at = Place.home(f, desks).flatMap({ desks.firstIndex(of: $0) }) else { return nil }
+            let d = desk ?? desks[(at + 1) % desks.count]
+            return (d.room, d.room)
+        }
+    }
+    func drop(_ p: Pane, _ goal: CGRect, in room: CGRect) { move(p) { _ in (goal, room) } }
+
     func close(_ p: Pane) {
         guard let el = p.el else { return }
         let path = now.path
@@ -141,98 +218,52 @@ struct Glass { var id: CGWindowID; var name = ""; var size: CGSize; var isOn: Bo
             }
         }
     }
-}
 
-struct PaneCard: Seen {
-    static func columns(_ n: Int) -> Int { n <= 4 ? max(1, n) : n <= 8 ? 4 : 5 }
-    static func box(_ n: Int) -> CGSize {
-        switch n { case ...1: CGSize(width: 296, height: 186); case 2: CGSize(width: 248, height: 156); case 3: CGSize(width: 212, height: 134); case 4: CGSize(width: 196, height: 124); default: CGSize(width: 172, height: 108) }
+    func turn(_ path: String, _ step: Int) {
+        guard !isTurning, let i = Apps.shared.info(path) else { return }
+        let isFront = i.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier && !i.hidden
+        isTurning = true
+        Self.queue.async {
+            let list = (Self.known(i.pid) ?? []).filter { !$0.isResting }.sorted { $0.id < $1.id }
+            var at: CGWindowID = 0
+            if let main: AXUIElement = Apps.ax(AXUIElementCreateApplication(i.pid), kAXMainWindowAttribute) { _ = Self.windowID?(main, &at) }
+            let next = Self.next(list.map(\.id), after: at, step, isFront: isFront)
+            if let p = list.first(where: { $0.id == next }) { Self.raise(p.el, p.id, i.pid) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { self.isTurning = false; if self.now.path == path { self.mark = next ?? at } }
+        }
     }
-    var lit: CGWindowID?
-    var seen: some View {
-        let set = Panes.shared.now, shown = Array(set.list.prefix(Panes.most)), n = Self.columns(shown.count)
-        VStack(alignment: .leading, spacing: 2) {
-            if set.canSee {
-                ForEach(Array(stride(from: 0, to: shown.count, by: n)), id: \.self) { at in
-                    HStack(alignment: .top, spacing: 2) { ForEach(shown[at..<min(at + n, shown.count)]) { PaneTile(pane: $0, path: set.path, box: Self.box(shown.count), lit: lit == $0.id) } }
-                }
-            } else {
-                ForEach(shown) { PaneRow(pane: $0, path: set.path, lit: lit == $0.id) }
+
+    func notice() {
+        guard Store.shared.config.showPanes, AXIsProcessTrusted() else { return }
+        let desks = Place.desks()
+        Self.queue.async { _ = Self.spot(desks) }
+    }
+    private static func spot(_ desks: [Desk]) -> [Pair] {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let front = all.compactMap { w -> Half? in
+            guard (w[kCGWindowLayer as String] as? Int) == 0, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.05, let pid = w[kCGWindowOwnerPID as String] as? Int32, pid != getpid(),
+                  let id = w[kCGWindowNumber as String] as? CGWindowID, let b = w[kCGWindowBounds as String] as? NSDictionary, let f = CGRect(dictionaryRepresentation: b), f.width >= 160, f.height >= 130 else { return nil }
+            return Half(id: id, pid: pid, frame: f)
+        }
+        let found = Pair.find(front, desks)
+        pairs = Pair.remember(found, in: pairs)
+        return found
+    }
+    private static func partners(_ pid: pid_t, _ desks: [Desk]) -> [Pair] {
+        let seen = spot(desks), mine = pairs.filter { [$0.left.pid, $0.right.pid].contains(pid) && !seen.contains($0) }
+        guard !mine.isEmpty else { return [] }
+        let alive = Set(glass(Set(mine.flatMap { [$0.left.pid, $0.right.pid] })).filter { $0.homes > 0 }.map(\.id))
+        pairs.removeAll { p in mine.contains(p) && !alive.isSuperset(of: [p.left.id, p.right.id]) }
+        return mine.filter { pairs.contains($0) }
+    }
+    func bring(_ pair: Pair) {
+        let desks = Place.desks(); Peek.shared.hide(now: true)
+        Self.queue.async {
+            for h in [pair.right, pair.left] {
+                guard let el = Self.reach(h.id, h.pid) else { continue }
+                Place.put(el, h.frame, in: Place.home(h.frame, desks)?.room)
+                Self.raise(el, h.id, h.pid, alone: true); Thread.sleep(forTimeInterval: 0.15)
             }
-            if set.list.count > shown.count { Text(tr("và \(set.list.count - shown.count) cửa sổ nữa", "and \(set.list.count - shown.count) more")).font(.system(size: 12)).foregroundStyle(Theme.dim).padding(.horizontal, 10).padding(.vertical, 4) }
-            if !set.canSee {
-                Divider().padding(.horizontal, 8).padding(.vertical, 4)
-                HStack(spacing: 10) {
-                    Text(tr("Cần quyền Ghi màn hình để hiện ảnh cửa sổ.", "Window pictures need the Screen Recording permission.")).font(.system(size: 12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Button(tr("Bật", "Turn on")) { Peek.shared.hide(now: true); if !ScreenAccess.shared.ask(nil) { ScreenAccess.shared.open() } }.controlSize(.small)
-                }.padding(.horizontal, 10).padding(.bottom, 6).frame(width: 300)
-            }
-        }.padding(6)
-    }
-}
-
-struct PaneTile: Seen {
-    var pane: Pane; var path: String; var box: CGSize; var lit = false
-    @State private var over = false
-    var seen: some View {
-        let isLit = over || lit, icon = Image(nsImage: Apps.shared.icon(path)).resizable().interpolation(.high)
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
-                icon.frame(width: 17, height: 17)
-                Text(pane.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 0)
-                PaneClose(pane: pane, isShown: isLit)
-            }.frame(height: 20)
-            ZStack {
-                if let i = pane.image {
-                    Image(nsImage: i).resizable().interpolation(.high).scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.primary.opacity(0.14), lineWidth: 0.5) }
-                        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
-                } else {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.primary.opacity(0.06))
-                    icon.frame(width: 46, height: 46).offset(y: pane.isResting ? -10 : 0)
-                }
-                if pane.isResting {
-                    Text(tr("Đang thu nhỏ", "Minimized")).font(.system(size: 11, weight: .medium)).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(.black.opacity(0.58), in: Capsule()).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 7)
-                }
-            }.frame(width: box.width, height: box.height)
         }
-        .frame(width: box.width).padding(8)
-        .background(.primary.opacity(isLit ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .contentShape(Rectangle()).onHover { over = $0 }.onTapGesture { Panes.shared.open(pane) }
-        .accessibilityElement(children: .contain).accessibilityLabel(pane.title).accessibilityAddTraits(.isButton)
-    }
-}
-
-struct PaneRow: Seen {
-    var pane: Pane; var path: String; var lit = false
-    @State private var over = false
-    var seen: some View {
-        HStack(spacing: 8) {
-            Image(nsImage: Apps.shared.icon(path)).resizable().interpolation(.high).frame(width: 18, height: 18)
-            Text(pane.title).font(.system(size: 13)).lineLimit(1).opacity(pane.isResting ? 0.6 : 1)
-            Spacer(minLength: 0)
-            PaneClose(pane: pane, isShown: over || lit)
-        }
-        .padding(.horizontal, 10).frame(width: 300, height: 32)
-        .background(.primary.opacity(over || lit ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .contentShape(Rectangle()).onHover { over = $0 }.onTapGesture { Panes.shared.open(pane) }
-        .accessibilityLabel(pane.title).accessibilityAddTraits(.isButton)
-    }
-}
-
-struct PaneClose: Seen {
-    var pane: Pane; var isShown: Bool
-    @State private var over = false
-    var seen: some View {
-        Button { Panes.shared.close(pane) } label: {
-            Image(systemName: "xmark").font(.system(size: 9.5, weight: .bold)).foregroundStyle(over ? .white : .primary.opacity(0.7)).frame(width: 20, height: 20)
-                .background(over ? Color(hex: 0xD9453D) : .primary.opacity(0.1), in: Circle())
-        }
-        .buttonStyle(.plain).onHover { over = $0 }.opacity(isShown && pane.el != nil ? 1 : 0).allowsHitTesting(isShown && pane.el != nil)
-        .help(tr("Đóng cửa sổ", "Close window")).accessibilityLabel(tr("Đóng cửa sổ", "Close window"))
     }
 }

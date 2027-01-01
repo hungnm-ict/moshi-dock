@@ -147,6 +147,23 @@ struct DockTab: Seen {
                 Toggle(tr("Hiện ứng dụng đang mở chưa ghim", "Show running apps that are not pinned"), isOn: $s.config.showOtherRunning).mark("running")
                 Toggle(isOn: $s.config.tuckOnPress) { Text(tr("Bấm lần nữa để thu nhỏ", "Click again to minimize")); Text(tr("App đang ở trước thì bấm vào biểu tượng để thu nhỏ các cửa sổ của nó, bấm tiếp thì hiện lại. Cần quyền Trợ năng, chưa có thì app được ẩn đi.", "Clicking the icon of the app in front minimizes its windows, and clicking again brings them back. Needs Accessibility; without it the app is hidden instead.")) }.mark("tuck")
                 Toggle(isOn: $s.config.showPanes) { Text(tr("Xem trước cửa sổ khi rê chuột", "Preview windows on hover")); Text(tr("Rê vào app đang mở để thấy các cửa sổ của nó, bấm vào ảnh để mở đúng cửa sổ đó. Ảnh chỉ chụp lúc rê vào và không lưu lại. Cần quyền Ghi màn hình, chưa có thì hiện tên cửa sổ.", "Hover an open app to see its windows and click one to bring it up. Pictures are taken only while hovering and are never saved. Needs Screen Recording; without it you see the window names.")) }.mark("panes")
+                Toggle(isOn: $s.config.showGlimpse) { Text(tr("Nhìn thử cửa sổ cỡ thật", "Peek at the real window")); Text(tr("Dừng chuột trên ảnh một chút thì cửa sổ hiện đúng cỡ, đúng chỗ. Rời chuột là mất, không đổi gì.", "Rest on a picture and the window shows at its real size and place. Move away and it is gone; nothing changes.")) }.disabled(!s.config.showPanes).mark("glimpse")
+            }
+            Section { LeaverRows(s: s) } header: { Text(tr("Thoát khi đóng cửa sổ cuối", "Quit when the last window closes")) } footer: {
+                Text(tr("App được tick sẽ thoát hẳn khi bạn đóng cửa sổ cuối, giống Windows. App còn file chưa lưu vẫn hỏi trước. App chat thoát rồi thì có thể không báo tin nhắn. Cần quyền Trợ năng.", "Ticked apps quit for good when you close their last window, like on Windows. Apps with unsaved files still ask first. A chat app that has quit may not notify you. Needs Accessibility.")).font(.callout).foregroundStyle(.secondary)
+            }.mark("leavers")
+        }
+    }
+}
+
+struct LeaverRows: Seen {
+    @Bindable var s: Store
+    var seen: some View {
+        let open = Apps.shared.running.map(\.path), mine = s.ws.apps + s.config.leavers
+        let paths = Array(Set(mine + open)).filter { $0 != Store.finder && $0 != Bundle.main.bundlePath }.sorted { Apps.shared.name($0).localizedCompare(Apps.shared.name($1)) == .orderedAscending }
+        ForEach(paths, id: \.self) { p in
+            Toggle(isOn: Binding(get: { s.config.leavers.contains(p) }, set: { s.setLeaver(p, $0) })) {
+                HStack(spacing: 8) { Image(nsImage: Apps.shared.icon(p)).resizable().interpolation(.high).frame(width: 20, height: 20); Text(Apps.shared.name(p)) }
             }
         }
     }

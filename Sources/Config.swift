@@ -78,6 +78,8 @@ struct Config: Codable {
     var showOtherRunning = true
     var tuckOnPress = true
     var showPanes = true
+    var showGlimpse = true
+    var leavers: [String] = []
     var badges = true
     var ring = true            // nhảy khi có thông báo mới
     var replaceDock = false
@@ -169,6 +171,7 @@ struct Config: Codable {
     }
     var theme: Theme { Theme.all[config.theme]! }
 
+    func setLeaver(_ path: String, _ on: Bool) { config.leavers = config.leavers.filter { $0 != path } + (on ? [path] : []) }
     func nextWorkspace(_ step: Int = 1) {
         let n = config.workspaces.count
         config.current = config.workspaces[(wsIndex + step + n) % n].id

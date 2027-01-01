@@ -434,6 +434,7 @@ final class DockController: NSObject {
             let o = NSMenuItem(title: tr("Tuỳ chọn", "Options"), action: nil, keyEquivalent: ""), os = NSMenu(); os.autoenablesItems = false
             if st.ws.apps.contains(path) { os.act(tr("Bỏ khỏi Dock", "Remove from Dock"), "pin.slash") { st.ws.apps.removeAll { $0 == path } } } else { os.act(tr("Giữ trong Dock", "Keep in Dock"), "pin") { st.ws.apps.append(path) } }
             os.act(tr("Hiện trong Finder", "Show in Finder"), "folder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+            if path != Store.finder { os.addItem(.separator()); os.act(tr("Thoát khi đóng cửa sổ cuối", "Quit when the last window closes"), nil) { st.setLeaver(path, !st.config.leavers.contains(path)) }.state = st.config.leavers.contains(path) ? .on : .off }
             o.submenu = os; m.addItem(o)
         }
         guard let r = Apps.shared.info(path) else { m.act(tr("Mở", "Open"), nil) { self.launched(path); Apps.shared.open(path) }; line(); options(); return }
@@ -509,6 +510,10 @@ final class DockController: NSObject {
                 for t in x.ids { sub.act(Theme.all[t]!.name, nil) { st.config.theme = t }.state = st.config.theme == t ? .on : .off }
             }
             g.submenu = gs; g.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil); m.addItem(g)
+            if AXIsProcessTrusted() { m.act(NSScreen.screens.count > 1 ? tr("Gom mọi cửa sổ về màn hình này", "Gather all windows on this display") : tr("Kéo cửa sổ lạc về màn hình", "Bring stray windows back"), "macwindow.and.cursorarrow") { [weak self] in
+                guard let self, let main = NSScreen.screens.first else { return }
+                Place.gather(onto: Place.home(Place.turned(self.screen.frame, main.frame.maxY), Place.desks()))
+            } }
         }
         m.addItem(.separator())
         m.act(tr("Cài đặt Moshi Dock…", "Moshi Dock Settings…"), "gearshape") { AppDelegate.shared.openSettings() }
@@ -569,6 +574,7 @@ final class DockController: NSObject {
     }
     func dropHover(_ p: CGPoint?, _ urls: [URL]) -> NSDragOperation {
         dropping = p != nil; wake()
+        defer { Peek.shared.offer(self, state.dropOn) }
         guard let p, let s = slot(at: p.x) else { state.dropOn = nil; return p == nil ? [] : .link }
         let apps = urls.allSatisfy { $0.pathExtension == "app" }
         switch s.item {
@@ -587,7 +593,7 @@ final class DockController: NSObject {
             for a in apps.map(\.path) { if let o = l.firstIndex(of: a) { l.remove(at: o); if o < i { i -= 1 } }; l.insert(a, at: min(i, l.count)); i += 1 }
             Store.shared.ws.apps = l; return true
         }
-        if case .app(let path) = s?.item { splash(s!.id); Apps.shared.open(path, files: urls); return true }
+        if case .app(let path) = s?.item { Peek.shared.hide(now: true); splash(s!.id); Apps.shared.open(path, files: urls); return true }
         let dirs = urls.filter(\.hasDirectoryPath).map(\.path).filter { !Store.shared.ws.folders.contains($0) }
         Store.shared.ws.folders += dirs
         return !dirs.isEmpty
@@ -618,6 +624,7 @@ final class DockContainer: NSView {
     weak var c: DockController!
     private var down: (slot: Slot?, at: CGPoint)?
     private var scroll = 0.0, moving = false
+    private var scrolled: DockItem?
     private var pet: (a: PetActor, at: CGPoint)?
     private func petAt(_ p: CGPoint) -> PetActor? { c.state.primary && p.y > DockController.margin + c.state.height - 4 && c.state.hovered == nil ? Pets.shared.hit(p, c.state.k) : nil }
     init(controller: DockController) {
@@ -672,9 +679,14 @@ final class DockContainer: NSView {
     }
     override func scrollWheel(with e: NSEvent) {
         guard let c else { return }
-        guard c.slot(at: pt(e).x)?.item == .workspace, e.momentumPhase == [] else { return }
-        scroll += e.scrollingDeltaY + e.scrollingDeltaX
-        if abs(scroll) > (e.hasPreciseScrollingDeltas ? 30 : 0.5) { Store.shared.nextWorkspace(scroll > 0 ? -1 : 1); scroll = 0 }
+        guard let item = c.slot(at: pt(e).x)?.item, e.momentumPhase == [] else { return }
+        if item != scrolled || e.phase == .began { scrolled = item; scroll = 0 }
+        let step = scroll + e.scrollingDeltaY + e.scrollingDeltaX, isFine = e.hasPreciseScrollingDeltas
+        switch item {
+        case .workspace: scroll = step; if abs(step) > (isFine ? 30 : 0.5) { Store.shared.nextWorkspace(step > 0 ? -1 : 1); scroll = 0 }
+        case .app(let path): scroll = step; if abs(step) > (isFine ? 40 : 0.5) { Panes.shared.turn(path, step > 0 ? -1 : 1); scroll = 0 }
+        default: break
+        }
     }
     private func urls(_ i: NSDraggingInfo) -> [URL] { i.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [] }
     override func draggingEntered(_ i: NSDraggingInfo) -> NSDragOperation { draggingUpdated(i) }

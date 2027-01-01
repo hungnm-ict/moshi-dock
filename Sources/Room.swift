@@ -33,13 +33,19 @@ final class Room {
     }
     private var on: Bool { let c = Store.shared.config; return c.hideMode == .always && c.room != .none }
 
+    private func line(_ d: DockController, _ flip: Double) -> Double {
+        let s = Store.shared, pets = Pets.shared
+        let tall = pets.hidden || pets.actors.isEmpty ? 0 : pets.actors.map { 48 * pets.scale($0) + Pets.lift(s.theme) * pets.size }.max()!
+        return flip - d.dockRect.maxY - Self.gap(s.config.room, s.theme, d.state.k, pets: tall, rise: s.config.rise)
+    }
+    func limit(_ d: DockController, _ flip: Double) -> Double? { on ? line(d, flip) : nil }
+
     func tick(_ docks: [DockController]) {
         guard on || !fits.isEmpty, !working, NSEvent.pressedMouseButtons == 0 || only != nil, !docks.contains(where: { $0.overview || $0.full != .no }), AXIsProcessTrusted(), let main = NSScreen.screens.first else { return }
-        let flip = main.frame.maxY, s = Store.shared, pets = Pets.shared
-        let tall = pets.hidden || pets.actors.isEmpty ? 0 : pets.actors.map { 48 * pets.scale($0) + Pets.lift(s.theme) * pets.size }.max()!
+        let flip = main.frame.maxY
         // Toạ độ cửa sổ tính từ trên xuống. Đáy là chân dock: mép màn hình, hoặc mép trên Dock macOS nếu Dock đó còn hiện.
         let areas = docks.map { d -> (screen: CGRect, floor: Double, limit: Double) in let f = d.screen.frame
-            return (CGRect(x: f.minX, y: flip - f.maxY, width: f.width, height: f.height), flip - d.panel.frame.minY, flip - d.dockRect.maxY - Self.gap(s.config.room, s.theme, d.state.k, pets: tall, rise: s.config.rise)) }
+            return (CGRect(x: f.minX, y: flip - f.maxY, width: f.width, height: f.height), flip - d.panel.frame.minY, line(d, flip)) }
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         var now: [CGWindowID: CGRect] = [:], jobs: [(id: CGWindowID, pid: pid_t, from: CGRect, bottom: Double)] = []
         for w in list {
@@ -80,7 +86,7 @@ final class Room {
         }
         return false
     }
-    private static func frame(_ w: AXUIElement) -> CGRect? {
+    static func frame(_ w: AXUIElement) -> CGRect? {
         var p = CGPoint.zero, s = CGSize.zero
         guard let a: AXValue = Apps.ax(w, kAXPositionAttribute), let b: AXValue = Apps.ax(w, kAXSizeAttribute), AXValueGetValue(a, .cgPoint, &p), AXValueGetValue(b, .cgSize, &s) else { return nil }
         return CGRect(origin: p, size: s)

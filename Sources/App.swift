@@ -82,7 +82,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in guard let self, !self.fakeMouse else { return }; Popup.shared.outsideClick(nil); let p = NSEvent.mouseLocation; self.docks.forEach { $0.clickedAway(p) } } as Any,
             NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] e in Popup.shared.outsideClick(e.window); if e.window?.styleMask.contains(.titled) == true { let p = NSEvent.mouseLocation; self?.docks.forEach { $0.clickedAway(p) } }; return e } as Any,
         ]
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.buildDocks() }
+        var screens = NSScreen.screens.count
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.buildDocks()
+            let n = NSScreen.screens.count, isLess = n < screens; screens = n
+            if isLess { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Place.gather(onto: nil, lostOnly: true) } }
+        }
         let wc = NSWorkspace.shared.notificationCenter
         for x in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] { wc.addObserver(forName: x, object: nil, queue: .main) { [weak self] _ in
             self?.docks.forEach { $0.checkCover() }; for d in [0.05, 0.25] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { self?.docks.forEach { $0.checkCover() } } }
@@ -91,8 +96,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for x in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] { NotificationCenter.default.addObserver(forName: x, object: nil, queue: .main) { [weak self] _ in self?.docks.forEach { $0.checkCover(); $0.sync() } } }
         wc.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { n in
             // Chuyển sang app khác thì đóng bảng đang mở, nếu không dock bị giữ lại mãi.
-            if let a = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, a.processIdentifier != getpid(), a.activationPolicy == .regular { Popup.shared.close() }
+            if let a = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, a.processIdentifier != getpid(), a.activationPolicy == .regular { Popup.shared.close(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Panes.shared.notice() } }
         }
+        every(1) { Leaver.shared.tick() }
         NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in self?.docks.forEach { $0.tune() } }
         var healed = Date.distantPast
         Pulse.at("tìm Dock macOS"); _ = Motion.watch; watchTab(); SystemDock.findBar()
