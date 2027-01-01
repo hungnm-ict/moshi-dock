@@ -33,7 +33,8 @@ final class Cel {
 enum Sprites {
     static let unit = 56.0 / 270
     static let headWidth: [PetKind: Double] = [.tabby: 160, .calico: 164, .corgi: 148, .octo: 190, .cloud: 168, .buffalo: 150]
-    private static let caps: [String: (size: Double, down: Double, brim: Double)] = ["nonla": (0.94, 17, 50), "beanie": (1, 16, 40), "crown": (0.82, 10, 27), "noel": (1, 16, 40), "chef": (1, 16, 40), "nightcap": (1, 16, 40)]
+    private static let caps: [String: (size: Double, down: Double)] = ["nonla": (1, 17), "beanie": (1, 16), "crown": (0.9, 8), "noel": (1, 16), "chef": (1, 12), "nightcap": (1, 16)]
+    private static let layers: [(part: String, mode: CGBlendMode)] = [("tuck", .destinationOut), ("shade", .sourceAtop), ("back", .destinationOver), ("front", .normal)]
     static let steps = 8
     static func isStepped(_ kind: PetKind, _ pose: String) -> Bool { pose == "walk" || pose == "run" && kind != .tabby }
     private static let root = ProcessInfo.processInfo.environment["DOCK_ASSETS"].map { URL(fileURLWithPath: $0) } ?? Bundle.main.resourceURL
@@ -68,7 +69,7 @@ enum Sprites {
         guard let (name, cut) = cut(kind, pose) else { return nil }
         let file = isStepped(kind, name) ? "\(name)-\(((step % steps) + steps) % steps)" : name
         let isPixel = style == .pixel, scale = height <= 84 ? (isPixel ? 1.0 / 3 : 0.3125) : height <= 150 ? (isPixel ? 2.0 / 3 : 0.5625) : 1.0, blinks = isBlinking && cut.lids != nil
-        let worn = wear.filter { fits($0, name, cut) }
+        let fitting = wear.filter { fits($0, name, cut) }, worn = fitting.filter { caps[$0] != nil } + fitting.filter { caps[$0] == nil }
         let key = "\(kind.rawValue)-\(file)-\(style.rawValue)-\(worn.joined(separator: "+"))-\(blinks)-\(scale)" as NSString
         if let hit = cels.object(forKey: key) { return hit }
         guard let full = compose(kind, name, file, cut, style, worn, blinks) else { return nil }
@@ -130,6 +131,16 @@ enum Sprites {
                 c.addPath(shine); c.setStrokeColor(paint("#ffc2b6")); c.setLineWidth(2.4 * k); c.strokePath(); c.restoreGState()
                 continue
             }
+            if let cap = caps[item] {
+                let k = (headWidth[kind] ?? cut.head[2]) / 78
+                c.saveGState(); c.translateBy(x: cut.head[0], y: cut.head[1] + cap.down * k); c.rotate(by: tilt); c.scaleBy(x: k * cap.size, y: k * cap.size); c.translateBy(x: -60, y: -31)
+                for layer in layers {
+                    guard let art = thing("wear-\(item)-\(layer.part)", 350, 375) else { continue }
+                    c.setBlendMode(layer.mode); put(art, CGRect(x: -10, y: -30, width: 140, height: 150))
+                }
+                c.restoreGState()
+                continue
+            }
             guard let art = thing("wear-\(item)", 350, 375) else { continue }
             c.saveGState()
             if Closet.slot(item) == .face, eyes.count == 2 {
@@ -143,13 +154,7 @@ enum Sprites {
                 c.clip(to: CGRect(x: isRight ? -10 : 60, y: -30, width: 70, height: 150))
             } else {
                 let k = (headWidth[kind] ?? cut.head[2]) / 78
-                if let cap = caps[item] {
-                    c.translateBy(x: cut.head[0], y: cut.head[1] + cap.down * k); c.rotate(by: tilt); c.scaleBy(x: k * cap.size, y: k * cap.size); c.translateBy(x: -60, y: -31)
-                    c.saveGState(); c.setBlendMode(.sourceAtop); c.setFillColor(CGColor(srgbRed: 0.27, green: 0.13, blue: 0.08, alpha: 0.2))
-                    c.fillEllipse(in: CGRect(x: 60 - cap.brim, y: 28, width: cap.brim * 2, height: 12)); c.restoreGState()
-                } else {
-                    c.translateBy(x: cut.head[0], y: cut.head[1]); c.rotate(by: tilt); c.scaleBy(x: k, y: k); c.translateBy(x: -60, y: -22)
-                }
+                c.translateBy(x: cut.head[0], y: cut.head[1]); c.rotate(by: tilt); c.scaleBy(x: k, y: k); c.translateBy(x: -60, y: -22)
             }
             put(art, CGRect(x: -10, y: -30, width: 140, height: 150)); c.restoreGState()
         }

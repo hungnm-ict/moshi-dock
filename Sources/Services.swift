@@ -71,6 +71,48 @@ import Observation
         if files.isEmpty { NSWorkspace.shared.openApplication(at: u, configuration: cfg, completionHandler: done) }
         else { NSWorkspace.shared.open(files, withApplicationAt: u, configuration: cfg, completionHandler: done) }
     }
+    enum Press { case open, tuck, untuck, hide }
+    @ObservationIgnored private var tucked: [pid_t: [AXUIElement]] = [:]
+    @ObservationIgnored private var opened: (path: String, at: Date) = ("", .distantPast)
+    private static let panes = DispatchQueue(label: "moshidock.panes")
+
+    static func answer(isFront: Bool, isTrusted: Bool, hasGlass: Bool, standing: Int, resting: Int) -> Press {
+        guard isTrusted else { return isFront && hasGlass ? .hide : .open }
+        if standing > 0 { return isFront ? .tuck : .open }
+        return resting > 0 ? .untuck : .open
+    }
+    func press(_ path: String) {
+        let now = Date()
+        guard Store.shared.config.tuckOnPress, let i = info(path) else { opened = (path, now); open(path); return }
+        let isFront = i.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier && !i.hidden, kept = tucked[i.pid] ?? []
+        if Self.log { print("BAM", i.name, "| phía trước:", isFront, "| dock nhớ:", i.pid == frontPID, "| đã thu:", kept.count); fflush(stdout) }
+        if isFront, opened.path == path, now.timeIntervalSince(opened.at) < NSEvent.doubleClickInterval { return }
+        if !isFront, kept.isEmpty || i.hidden { opened = (path, now); open(path); return }
+        Self.panes.async {
+            let el = AXUIElementCreateApplication(i.pid); AXUIElementSetMessagingTimeout(el, 0.4)
+            let isTrusted = AXIsProcessTrusted(), all = (Self.ax(el, kAXWindowsAttribute) as [AXUIElement]?) ?? []
+            let standing = all.filter { (Self.ax($0, kAXMinimizedAttribute) as Bool?) == false && (Self.ax($0, "AXFullScreen") as Bool?) != true }
+            let resting = kept.filter { (Self.ax($0, kAXMinimizedAttribute) as Bool?) == true }
+            let step = Self.answer(isFront: isFront, isTrusted: isTrusted, hasGlass: isTrusted || Self.hasGlass(i.pid), standing: standing.count, resting: resting.count)
+            if Self.log { print("CUA SO", all.count, "| đang hiện:", standing.count, "| đang thu:", resting.count, "|", step); fflush(stdout) }
+            switch step {
+            case .tuck:
+                let done = standing.filter { AXUIElementSetAttributeValue($0, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success }
+                DispatchQueue.main.async { if done.isEmpty { self.app(path)?.hide() } else { self.tucked[i.pid] = done } }
+            case .untuck:
+                for w in resting.reversed() { AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) }
+                if let first = resting.first { AXUIElementPerformAction(first, kAXRaiseAction as CFString) }
+                AXUIElementSetAttributeValue(el, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+                DispatchQueue.main.async { self.tucked[i.pid] = nil }
+            case .hide: DispatchQueue.main.async { self.app(path)?.hide() }
+            case .open: DispatchQueue.main.async { self.tucked[i.pid] = nil; self.opened = (path, now); self.open(path) }
+            }
+        }
+    }
+    private static func hasGlass(_ pid: pid_t) -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.contains { ($0[kCGWindowOwnerPID as String] as? Int32) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }
+    }
     func app(_ path: String) -> NSRunningApplication? { info(path).flatMap { NSRunningApplication(processIdentifier: $0.pid) } }
 
     // Trợ năng: số thông báo và danh sách cửa sổ.

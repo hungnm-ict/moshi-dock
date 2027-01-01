@@ -401,7 +401,7 @@ final class DockController: NSObject {
         case .app(let path):
             Popup.shared.close()
             if Apps.shared.info(path) == nil { launched(path) } else { splash(s.id) }
-            Apps.shared.open(path)
+            Apps.shared.press(path)
         case .widget(let k) where k.press(Store.shared.ws.span(k), fromRight: (s.x + s.w - p.x) / (state.k * cfg.iconSize / 46)) != nil:
             if k != .music { Popup.shared.close() }
             k.press(Store.shared.ws.span(k), fromRight: (s.x + s.w - p.x) / (state.k * cfg.iconSize / 46))?()

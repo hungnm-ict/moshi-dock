@@ -22,6 +22,12 @@ import SwiftUI
         if let i = a.firstIndex(of: "--badges"), a.count > i + 1 { try? Apps.badgeReport().write(toFile: a[i + 1], atomically: true, encoding: .utf8); return }
         if a.contains("--login-status") { print(SystemDock.loginStatus == .on); return }
         if let i = a.firstIndex(of: "--icon"), a.count > i + 1 { AppIcon.write(a[i + 1]); return }
+        if let i = a.firstIndex(of: "--press"), a.count > i + 1 {
+            app.setActivationPolicy(.prohibited)
+            for n in 0..<3 { DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(n) * 2.5) { Apps.shared.press(a[i + 1]) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8.5) { exit(0) }
+            app.run()
+        }
         app.setActivationPolicy(.accessory)
         Pulse.start(); app.delegate = AppDelegate.shared
         app.run()

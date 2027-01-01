@@ -145,6 +145,7 @@ struct DockTab: Seen {
                 Picker(selection: $s.config.smooth) { ForEach(Smooth.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Text(tr("Độ mượt của cảnh và thú", "Smoothness of scenes and pets")) }.disabled(!s.config.motion && s.config.petsHidden).mark("smooth")
                 Toggle(tr("Hiện trên mọi màn hình", "Show on all displays"), isOn: $s.config.allScreens).mark("screens")
                 Toggle(tr("Hiện ứng dụng đang mở chưa ghim", "Show running apps that are not pinned"), isOn: $s.config.showOtherRunning).mark("running")
+                Toggle(isOn: $s.config.tuckOnPress) { Text(tr("Bấm lần nữa để thu nhỏ", "Click again to minimize")); Text(tr("App đang ở trước thì bấm vào biểu tượng để thu nhỏ các cửa sổ của nó, bấm tiếp thì hiện lại. Cần quyền Trợ năng, chưa có thì app được ẩn đi.", "Clicking the icon of the app in front minimizes its windows, and clicking again brings them back. Needs Accessibility; without it the app is hidden instead.")) }.mark("tuck")
             }
         }
     }
