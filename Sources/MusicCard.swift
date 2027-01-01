@@ -1,54 +1,6 @@
 import AppKit
 import SwiftUI
 
-final class Peek {
-    static let shared = Peek()
-    static let slot = "w:music"
-    private weak var owner: DockController?
-    private var panel: KeyPanel?
-    private var turn = 0
-    var isOpen: Bool { panel != nil }
-
-    func hover(_ c: DockController, _ id: String?) {
-        guard id == Self.slot else { if owner === c { hide() }; return }
-        turn += 1; let mine = turn
-        if owner !== c { hide(now: true) }
-        owner = c
-        guard panel == nil else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak c] in
-            guard let self, let c, self.turn == mine, self.owner === c, self.panel == nil, c.state.hovered == Self.slot, Music.shared.hasTrack else { return }
-            guard !Popup.shared.isOpen, !c.menuOpen, c.state.drag == nil, Arranger.shared.kind == nil, !Arranger.shared.editing, NSEvent.pressedMouseButtons == 0 else { return }
-            self.show(c)
-        }
-    }
-    func leave(_ c: DockController) { if owner === c { hide() } }
-
-    private func show(_ c: DockController) {
-        let (p, size) = Popup.make(.peek) { [weak self] in self?.fit($0) }
-        p.ignoresMouseEvents = true; panel = p; fit(size)
-        let goal = p.frame; p.alphaValue = 0
-        if !Motion.reduced { p.setFrameOrigin(NSPoint(x: goal.minX, y: goal.minY - 6)) }
-        p.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { a in
-            a.duration = 0.18; a.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            p.animator().alphaValue = 1; p.animator().setFrameOrigin(goal.origin)
-        }
-    }
-    private func fit(_ s: CGSize) {
-        guard let p = panel, let c = owner, let at = c.slot(id: Self.slot), s.width > 10 else { return }
-        let f = c.screen.frame, x = (c.panel.frame.minX + at.x + at.w / 2 - s.width / 2).clamped(f.minX + 8, f.maxX - s.width - 8)
-        p.setFrame(NSRect(x: x, y: c.panel.frame.minY + DockController.margin + c.state.height + 12, width: s.width, height: s.height), display: true)
-        p.invalidateShadow()
-    }
-    func hide(now: Bool = false) {
-        turn += 1; owner = nil
-        guard let p = panel else { return }
-        panel = nil
-        if now || Motion.reduced { p.orderOut(nil); p.close(); return }
-        NSAnimationContext.runAnimationGroup({ $0.duration = 0.12; p.animator().alphaValue = 0 }) { p.orderOut(nil); p.close() }
-    }
-}
-
 struct Mood: Seen {
     var seen: some View {
         let m = Music.shared, look = m.mood ?? m.source.flatMap { Player.url($0.id) }.flatMap { CoverLook.app($0.path)?.mood }

@@ -56,6 +56,7 @@ For when you want a dock and no scene.
 
 - **11 widgets:** music, calendar, clock, weather, system, focus, clipboard, voice, screenshot and recording, pets, AI limits. The calendar and clock show the Vietnamese lunar date.
 - **Music and films from any app:** the dock asks macOS what is playing, so it keeps up when you change the clip, the site or the app. Hover for the large cover, click to seek, jump 10 seconds and read the lyrics.
+- **Window previews:** hover an open app to see all its windows, other spaces included, then bring up or close the one you want. Pictures are taken only while hovering, stay in memory and go nowhere.
 - **Spaces:** each space has its own apps and widgets, and you switch with a shortcut.
 - **Light:** scenes run on Core Animation, so the app does not redraw every frame. Motion can be turned off.
 - **Stays out of the way:** keep the scene above the dock, let it lower when a window is behind it, or show only the bar.

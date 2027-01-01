@@ -136,9 +136,10 @@ enum Media {
     var missing = ProcessInfo.processInfo.environment["DOCK_NOACCESS"] != nil      // để thử màn xin quyền
     var granted: Bool { ProcessInfo.processInfo.environment["DOCK_NOACCESS"] == nil && CGPreflightScreenCaptureAccess() }
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored fileprivate var back: String?
     /// Trả về true khi đã có quyền. Chưa có thì xin, rồi chờ người dùng bật.
-    func ask() -> Bool {
-        missing = !granted
+    func ask(_ panel: String? = "capture") -> Bool {
+        missing = !granted; back = panel
         if missing { front(); CGRequestScreenCaptureAccess(); wait() }
         return !missing
     }
@@ -150,7 +151,7 @@ enum Media {
         let t = Timer(timeInterval: 2, repeats: true) { [weak self] t in
             guard Date() < end else { t.invalidate(); self?.timer = nil; return }
             let p = Process(); p.executableURL = Bundle.main.executableURL; p.arguments = ["--can-capture"]
-            p.terminationHandler = { p in if p.terminationStatus == 0 { DispatchQueue.main.async { guard let self, self.timer != nil, !Voice.shared.on, !Capture.shared.on else { return }; self.timer?.invalidate(); self.timer = nil; AppDelegate.shared.relaunch("capture") } } }
+            p.terminationHandler = { p in if p.terminationStatus == 0 { DispatchQueue.main.async { guard let self, self.timer != nil, !Voice.shared.on, !Capture.shared.on else { return }; self.timer?.invalidate(); self.timer = nil; AppDelegate.shared.relaunch(self.back) } } }
             try? p.run()
         }
         RunLoop.main.add(t, forMode: .common); timer = t
@@ -163,7 +164,7 @@ struct AccessNote: Seen {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("Moshi Dock cần quyền ghi màn hình (Screen & System Audio Recording). Bật công tắc cạnh tên Moshi Dock, app sẽ tự mở lại để dùng được ngay.", "Moshi Dock needs the Screen & System Audio Recording permission. Turn on the switch next to Moshi Dock and the app reopens by itself.")).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
             Button(tr("Mở phần Ghi màn hình", "Open Screen Recording")) { ScreenAccess.shared.open() }
-        }.onAppear { ScreenAccess.shared.wait() }
+        }.onAppear { ScreenAccess.shared.back = "capture"; ScreenAccess.shared.wait() }
     }
 }
 

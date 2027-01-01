@@ -29,6 +29,7 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
     var k = 1.0
     var reveal = 1.0
     var hovered: String?
+    var peeking: String?
     var dropOn: String?
     var drag: (path: String, at: CGPoint, off: Bool)?
     var bounce: [String: Double] = [:]
@@ -64,7 +65,7 @@ final class DockController: NSObject {
     /// Dock cũ đang bị gọi lên (Mission Control, hoặc một app xin chú ý): Moshi Dock luôn hiện để che nó, nhưng không được xê dịch.
     var overview = false { didSet { if overview != oldValue { wake() } } }
     var menuOpen = false { didSet { sync() } }
-    var forced: Bool { menuOpen || Popup.shared.owner === self || (AppDelegate.shared.windowOpen && full == .no) || dropping || holding != nil || Arranger.shared.kind != nil }
+    var forced: Bool { menuOpen || Popup.shared.owner === self || Peek.shared.holds(self) || (AppDelegate.shared.windowOpen && full == .no) || dropping || holding != nil || Arranger.shared.kind != nil }
     /// Đang xem toàn màn hình trên màn hình này. Lúc đó mọi chế độ ẩn hiện đều coi như ẩn.
     private(set) var full = Full.no { didSet { guard full != oldValue else { return }
         edgeAt = nil; edgeReveal = false; petUntil = 0; if full == .cover { hush() }
@@ -400,7 +401,7 @@ final class DockController: NSObject {
     func click(_ s: Slot, _ p: CGPoint, option: Bool = false) {
         switch s.item {
         case .app(let path):
-            Popup.shared.close()
+            Popup.shared.close(); Peek.shared.hide(now: true)
             if Apps.shared.info(path) == nil { launched(path) } else { splash(s.id) }
             Apps.shared.press(path)
         case .widget(let k) where k.press(Store.shared.ws.span(k), fromRight: (s.x + s.w - p.x) / (state.k * cfg.iconSize / 46)) != nil:

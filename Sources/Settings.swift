@@ -146,6 +146,7 @@ struct DockTab: Seen {
                 Toggle(tr("Hiện trên mọi màn hình", "Show on all displays"), isOn: $s.config.allScreens).mark("screens")
                 Toggle(tr("Hiện ứng dụng đang mở chưa ghim", "Show running apps that are not pinned"), isOn: $s.config.showOtherRunning).mark("running")
                 Toggle(isOn: $s.config.tuckOnPress) { Text(tr("Bấm lần nữa để thu nhỏ", "Click again to minimize")); Text(tr("App đang ở trước thì bấm vào biểu tượng để thu nhỏ các cửa sổ của nó, bấm tiếp thì hiện lại. Cần quyền Trợ năng, chưa có thì app được ẩn đi.", "Clicking the icon of the app in front minimizes its windows, and clicking again brings them back. Needs Accessibility; without it the app is hidden instead.")) }.mark("tuck")
+                Toggle(isOn: $s.config.showPanes) { Text(tr("Xem trước cửa sổ khi rê chuột", "Preview windows on hover")); Text(tr("Rê vào app đang mở để thấy các cửa sổ của nó, bấm vào ảnh để mở đúng cửa sổ đó. Ảnh chỉ chụp lúc rê vào và không lưu lại. Cần quyền Ghi màn hình, chưa có thì hiện tên cửa sổ.", "Hover an open app to see its windows and click one to bring it up. Pictures are taken only while hovering and are never saved. Needs Screen Recording; without it you see the window names.")) }.mark("panes")
             }
         }
     }

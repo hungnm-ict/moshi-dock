@@ -93,7 +93,7 @@ struct DockView: Seen {
                     if d.off { Label1(text: tr("Bỏ khỏi Dock", "Remove from Dock")) }
                     Image(nsImage: Apps.shared.icon(d.path)).resizable().frame(width: 58, height: 58).opacity(d.off ? 0.6 : 1)
                 }.fixedSize().position(x: d.at.x, y: H - d.at.y - (d.off ? 14 : 0))
-            } else if let h = state.hovered, !state.quiet, let s = state.slots.first(where: { $0.id == h }), let t = label(s.item) {
+            } else if let h = state.hovered, !state.quiet, state.peeking != h, let s = state.slots.first(where: { $0.id == h }), let t = label(s.item) {
                 Label1(text: t).fixedSize().position(x: Label1.inside(state.wide, t, s.x + s.w / 2), y: H - M - max(state.height, s.icon + 12) - 22)
             }
         }.onDock(state)

@@ -77,6 +77,7 @@ struct Config: Codable {
     var language = Language.vi
     var showOtherRunning = true
     var tuckOnPress = true
+    var showPanes = true
     var badges = true
     var ring = true            // nhảy khi có thông báo mới
     var replaceDock = false

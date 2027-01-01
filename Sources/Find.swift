@@ -44,6 +44,7 @@ struct Finding: Identifiable {
             Finding(id: "screens", tab: .dock, names: ("Hiện trên mọi màn hình", "Show on all displays"), words: "monitor phụ external"),
             Finding(id: "running", tab: .dock, names: ("Hiện ứng dụng đang mở chưa ghim", "Show running apps that are not pinned"), words: "app"),
             Finding(id: "tuck", tab: .dock, names: ("Bấm lần nữa để thu nhỏ", "Click again to minimize"), words: "minimize thu nhỏ ẩn hide click bấm icon"),
+            Finding(id: "panes", tab: .dock, names: ("Xem trước cửa sổ khi rê chuột", "Preview windows on hover"), words: "preview windows hover cửa sổ ảnh thu nhỏ thumbnail"),
             Finding(id: "space", tab: .workspaces, names: ("Thêm hoặc xoá không gian", "Add or delete a space"), words: "workspace"),
             Finding(id: "shortcuts", tab: .workspaces, names: ("Phím tắt", "Keyboard shortcuts"), words: "bàn phím hotkey chụp quay ghi capture record"),
             Finding(id: "apps", tab: .workspaces, names: ("Ứng dụng trên dock", "Apps on the dock"), words: "ghim pin thêm add"),
