@@ -57,6 +57,7 @@ For when you want a dock and no scene.
 - **11 widgets:** music, calendar, clock, weather, system, focus, clipboard, voice, screenshot and recording, pets, AI limits. The calendar and clock show the Vietnamese lunar date.
 - **Music and films from any app:** the dock asks macOS what is playing, so it keeps up when you change the clip, the site or the app. Hover for the large cover, click to seek, jump 10 seconds and read the lyrics.
 - **Window previews:** hover an open app to see all its windows, other spaces included, then bring up or close the one you want. Pictures are taken only while hovering, stay in memory and go nowhere.
+- **Hover cards:** every widget, folder and the Trash has a quick look. With no window open, a browser shows its bookmarks, terminals and Xcode show recent projects, and Finder shows the folders you use, one click away.
 - **Arrange windows from the picture:** centre, left half, right half, fill, other display. Drag a picture and the window lands where you drop it, rest on one to see the real window at its real size, middle click to close.
 - **Window pairs:** two windows you once put side by side come back together with one click.
 - **Drop files on the right window:** drag a file to an icon, wait for the card, then drop it on the window you want. Scroll on an icon to step through its windows.

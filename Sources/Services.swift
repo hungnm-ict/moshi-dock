@@ -64,8 +64,12 @@ import Observation
         if n.hasSuffix(".app") { n.removeLast(4) }
         names[path] = n; return n
     }
-    func open(_ path: String, files: [URL] = [], newInstance: Bool = false) {
-        let cfg = NSWorkspace.OpenConfiguration(); cfg.activates = true; cfg.createsNewApplicationInstance = newInstance
+    func news(_ path: String) -> String? {
+        guard let b = badges[path], !b.isEmpty else { return nil }
+        return Int(b) == nil ? tr("có thông báo mới", "new notifications") : tr("\(b) thông báo", b == "1" ? "1 notification" : "\(b) notifications")
+    }
+    func open(_ path: String, files: [URL] = [], newInstance: Bool = false, arguments: [String] = []) {
+        let cfg = NSWorkspace.OpenConfiguration(); cfg.activates = true; cfg.createsNewApplicationInstance = newInstance; cfg.arguments = arguments
         let u = URL(fileURLWithPath: path)
         let done: (NSRunningApplication?, Error?) -> Void = { _, e in if e != nil { DispatchQueue.main.async { NSSound.beep() } } }
         if files.isEmpty { NSWorkspace.shared.openApplication(at: u, configuration: cfg, completionHandler: done) }
@@ -746,14 +750,6 @@ enum VN {
     static func left(_ s: Double) -> String {
         let m = max(1, Int((s / 60).rounded(.up))), h = m / 60
         return h == 0 ? tr("Còn \(m) phút", "\(m) min left") : m % 60 == 0 ? tr("Còn \(h) giờ", "\(h) h left") : tr("Còn \(h) giờ \(m % 60) phút", "\(h) h \(m % 60) min left")
-    }
-    static func ago(_ d: Date, now: Date = Date()) -> String {
-        let cal = Calendar.current, days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day ?? 0
-        if days <= 0 { return tr("Hôm nay, \(time(d))", "Today, \(time(d))") }
-        if days == 1 { return tr("Hôm qua, \(time(d))", "Yesterday, \(time(d))") }
-        if days < 7 { return tr("\(days) ngày trước", "\(days) days ago") }
-        let c = cal.dateComponents([.day, .month, .year], from: d)
-        return tr("\(c.day!)/\(c.month!)/\(c.year!)", "\(c.day!) \(monthLong(c.month!).prefix(3)) \(c.year!)")
     }
 }
 

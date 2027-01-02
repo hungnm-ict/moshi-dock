@@ -100,7 +100,7 @@ struct DockView: Seen {
     }
     private func label(_ i: DockItem) -> String? {
         switch i {
-        case .app(let p): !Store.shared.config.showLabels ? nil : state.bare == "a:" + p ? tr("\(Apps.shared.name(p)), chưa mở cửa sổ nào", "\(Apps.shared.name(p)), no open windows") : Apps.shared.name(p)
+        case .app(let p): !Store.shared.config.showLabels ? nil : [Apps.shared.name(p), Apps.shared.news(p) ?? (state.bare == "a:" + p && Apps.shared.info(p) != nil ? tr("chưa mở cửa sổ nào", "no open windows") : nil)].compactMap { $0 }.joined(separator: ", ")
         case .folder(let p): Store.shared.config.showLabels ? Apps.shared.name(p) : nil
         case .trash: Store.shared.config.showLabels ? tr("Thùng rác", "Trash") : nil
         case .workspace: Store.shared.ws.name

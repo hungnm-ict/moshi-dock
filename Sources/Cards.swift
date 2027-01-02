@@ -1,5 +1,4 @@
 import AppKit
-import CoreServices
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -7,9 +6,6 @@ struct AppFacts: Equatable {
     var path = ""
     var version = ""
     var site = ""
-    var used: Date?
-    var times = 0
-    var size = 0.0
     var memory = 0.0
     var isBlank: Bool { memory == 0 && version.isEmpty && site.isEmpty }
 
@@ -18,11 +14,6 @@ struct AppFacts: Equatable {
         let info = Bundle(path: path)?.infoDictionary ?? [:]
         f.site = [info["CrAppModeShortcutURL"] as? String, (info["Manifest"] as? [String: Any])?["start_url"] as? String].compactMap { $0 }.compactMap { URL(string: $0)?.host() }.first ?? ""
         if f.site.isEmpty { f.version = info["CFBundleShortVersionString"] as? String ?? "" }
-        if let item = MDItemCreate(nil, path as CFString) {
-            f.used = MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date
-            f.times = (MDItemCopyAttribute(item, "kMDItemUseCount" as CFString) as? NSNumber)?.intValue ?? 0
-            f.size = ["kMDItemPhysicalSize", "kMDItemFSSize"].compactMap { (MDItemCopyAttribute(item, $0 as CFString) as? NSNumber)?.doubleValue }.first ?? 0
-        }
         if let pid, f.site.isEmpty { f.memory = weigh(pid) }
         return f
     }
@@ -66,39 +57,6 @@ struct AppLine: Seen {
             Spacer(minLength: 0)
             Text(f.site.isEmpty ? f.version.isEmpty ? "" : tr("Bản \(f.version)", "Version \(f.version)") : f.site)
         }.font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.dim).lineLimit(1)
-    }
-}
-
-struct AppCard: Seen {
-    var path: String
-    var seen: some View {
-        let f = Facts.shared.of(path), isOpen = Apps.shared.info(path) != nil, badge = Apps.shared.badges[path] ?? ""
-        VStack(alignment: .leading, spacing: 13) {
-            HStack(spacing: 11) {
-                Image(nsImage: Apps.shared.icon(path)).resizable().interpolation(.high).frame(width: 42, height: 42)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Apps.shared.name(path)).font(.system(size: 14.5, weight: .semibold)).lineLimit(1)
-                    Text(badge.isEmpty ? isOpen ? tr("Đang chạy, chưa mở cửa sổ nào", "Running, no open windows") : tr("Chưa mở", "Not open") : isOpen || Int(badge) == nil ? tr("Có thông báo mới", "New notifications") : tr("\(badge) thông báo", "\(badge) notifications"))
-                        .font(.system(size: 12)).foregroundStyle(Theme.dim).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            VStack(spacing: 7) {
-                if !f.site.isEmpty { row(tr("Trang web", "Website"), f.site) }
-                if let d = f.used { row(tr("Mở lần cuối", "Last opened"), VN.ago(d)) }
-                if f.times > 0 { row(tr("Đã mở", "Opened"), tr("\(f.times) lần", f.times == 1 ? "once" : "\(f.times) times")) }
-                if f.memory > 0 { row(tr("Bộ nhớ đang dùng", "Memory in use"), SystemStats.bytes(f.memory)) }
-                if f.size > 0 { row(tr("Dung lượng", "Size on disk"), SystemStats.bytes(f.size)) }
-                if !f.version.isEmpty { row(tr("Phiên bản", "Version"), f.version) }
-            }
-            HStack(spacing: 8) {
-                Button(tr("Mở", "Open")) { Peek.shared.hide(now: true); Apps.shared.open(path) }
-                Button(tr("Hiện trong Finder", "Show in Finder")) { Peek.shared.hide(now: true); NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
-            }
-        }.frame(width: 244)
-    }
-    private func row(_ name: String, _ value: String) -> some View {
-        HStack(spacing: 10) { Text(name).foregroundStyle(Theme.dim); Spacer(minLength: 0); Text(value).monospacedDigit().truncationMode(.middle) }.font(.system(size: 12.5)).lineLimit(1)
     }
 }
 

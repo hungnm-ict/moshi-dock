@@ -1,7 +1,10 @@
 import AppKit
 import SwiftUI
 
-enum PopKind: Equatable { case widget(WidgetKind), folder(String), workspaces, panes, app(String), trash }
+enum PopKind: Equatable {
+    case widget(WidgetKind), folder(String), workspaces, panes, app(String), trash
+    var isApp: Bool { if case .app = self { true } else { false } }
+}
 
 final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -83,11 +86,11 @@ struct PopFrame: Seen {
             case .folder(let p): FolderPanel(path: p)
             case .workspaces: WorkspacePanel()
             case .panes: PaneCard()
-            case .app(let p): AppCard(path: p)
+            case .app(let p): JumpCard(path: p)
             case .trash: TrashPanel()
             }
         }
-        .padding(kind == .workspaces ? 7 : [.panes, .widget(.clipboard), .widget(.music), .widget(.weather), .widget(.calendar)].contains(kind) ? 0 : 16)
+        .padding(kind == .workspaces ? 7 : kind.isApp ? 10 : [.panes, .widget(.clipboard), .widget(.music), .widget(.weather), .widget(.calendar)].contains(kind) ? 0 : 16)
         .tint(theme.tint)
         .fixedSize()
         .sized { onSize($0) }

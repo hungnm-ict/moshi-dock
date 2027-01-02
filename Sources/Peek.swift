@@ -25,7 +25,7 @@ final class Peek {
     static func card(_ id: String) -> PopKind? {
         let rest = String(id.dropFirst(2))
         if id == "trash" { return .trash }
-        if id.hasPrefix("a:") { return .app(rest) }
+        if id.hasPrefix("a:") { return Jumps.shared.source(of: rest) == nil ? nil : .app(rest) }
         if id.hasPrefix("f:") { return .folder(rest) }
         return id.hasPrefix("w:") ? WidgetKind(rawValue: rest).map { .widget($0) } : nil
     }
@@ -50,14 +50,18 @@ final class Peek {
                 run(self, c)
             }
         }
-        let about = {
+        let card = { (isReady: @escaping () -> Bool) in
             wait(slow) { me, c in
-                guard Store.shared.config.showCards, let k = Self.card(id) else { me.hide(); c.state.bare = id; return }
+                guard Store.shared.config.showCards, let k = Self.card(id), isReady() else { me.hide(); c.state.bare = id; return }
                 me.show(c, id, k)
             }
         }
+        let about = {
+            guard isApp, Store.shared.config.showCards else { card { true }; return }
+            Jumps.shared.load(path) { set in card { Jumps.shared.take(set); return !set.isBlank } }
+        }
         wait(isSwitch ? 0.02 : 0.05) { _, _ in
-            if isApp { Facts.shared.load(path) }
+            if isApp, Self.hasPanes(id) { Facts.shared.load(path) }
             if id == "trash" { Trash.shared.list { Self.log.notice("trash \(Trash.shared.count) items, \(Trash.shared.files.count) listed, barred \(Trash.shared.isBarred)"); about() }; return }
             guard Self.hasPanes(id) else { about(); return }
             Panes.shared.load(path) { set in
